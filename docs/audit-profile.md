@@ -151,7 +151,9 @@ Perfil que lee la skill `auditing-pull-requests` (registry personal, bundle
   1. Pasar el PR de draft a «Ready for review» con los checks en verde.
   2. Squash merge a `main`, revisando el subject efectivo (ver «Release / versioning»).
   3. Confirmar que `auto-tag.yml` corrió y qué tag cortó (`git ls-remote --tags origin`).
-  4. Post-deploy: en cada máquina, `awm update` (muestra «Registry baseline … at vX.Y.Z»).
-     `awm registry list` muestra solo los registries adicionales, no la versión del baseline.
+  4. Post-deploy: en cada máquina, `awm update` y confirmar el tag instalado con
+     `git -C "$AWM_HOME/registries/baseline" describe --tags` (sin `AWM_HOME`, `~/.awm`; solo
+     lectura). `awm registry list` muestra solo los registries adicionales, no la versión del
+     baseline.
 - **Product decisions:** se le preguntan a Nicolás en la sesión y se registran en el PR como
   «Decisión del owner».
