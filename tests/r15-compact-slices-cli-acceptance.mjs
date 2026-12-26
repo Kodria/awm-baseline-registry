@@ -1,7 +1,7 @@
 import { requireCompatibleRuntime } from './compatible-cli-runtime.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -39,6 +39,33 @@ test('published R4a CLI accepts the portable compact fixture and rejects partial
     writeFileSync(future, source.replace('"schema": "compact-slices/v1"', '"schema": "compact-slices/v2"'));
     assertBoundedFailure(validate(partial));
     assertBoundedFailure(validate(future));
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+  }
+});
+
+// The authoring lines are written whatever CLI is installed, so the installed one must accept them.
+test('the installed CLI accepts the authoring examples in both compact schemas', () => {
+  requireCompatibleRuntime(awm, root);
+  // A plan must sit inside the validated directory, so the declared sources travel with the copies.
+  const sandbox = mkdtempSync(path.join(os.tmpdir(), 'awm-r15-authoring-'));
+  try {
+    mkdirSync(path.join(sandbox, 'scripts'));
+    for (const source of ['scripts/semver.mjs', 'cli-certification.json']) copyFileSync(path.join(root, source), path.join(sandbox, source));
+    for (const [name, profile] of [['private-transformation', 'mechanical'], ['shared-contract', 'judgment']]) {
+      const historical = readFileSync(path.join(root, `tests/fixtures/authoring-v1/${name}.md`), 'utf8');
+      const routed = historical
+        .replace('COMPACT-SLICES:START v1', 'COMPACT-SLICES:START v2').replace('COMPACT-SLICES:END v1', 'COMPACT-SLICES:END v2')
+        .replace('compact-slices/v1', 'compact-slices/v2').replace('proveedor-nativo', 'awm-routed')
+        .replace('"risk":', `"implementerProfile":"${profile}","risk":`);
+      for (const [text, schema] of [[historical, 'compact-slices/v1'], [routed, 'compact-slices/v2']]) {
+        writeFileSync(path.join(sandbox, 'plan.md'), text);
+        const result = spawnSync(awm, ['plan', 'validate', 'plan.md', '--cwd', sandbox, '--require-dispatch-mode', '--json'], { cwd: sandbox, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        const report = JSON.parse(result.stdout);
+        assert.deepEqual([report.state, report.schema], ['valid', schema]);
+      }
+    }
   } finally {
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }

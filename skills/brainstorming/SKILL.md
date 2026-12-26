@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-version: "1.5.0"
+version: "1.6.0"
 license: Apache-2.0
 description: Use before creative design work to clarify and approve a design
 ---

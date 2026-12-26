@@ -205,7 +205,7 @@ const ROUTE_PROSE = [
   "exits 0, and `cycle open` returned a protocol (not `protocol: null`). Otherwise they do not apply: after `tdd`",
   "continue as Phases 4 and 5 say, return to the caller when another skill invoked this one, and start no QA,",
   "docs or finishing from here.",
-  "When they apply and there is no plan under `docs/plans/`, follow `Planless correction` in the quality cycle",
+  "When they apply and there is no plan for this correction, follow `Planless correction` in the quality cycle",
   "reference instead of those skills: never send a planless correction to `post-implementation-qa`, which",
   "delegates it back here.",
   "WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` before Phase 1; otherwise nothing changes.",

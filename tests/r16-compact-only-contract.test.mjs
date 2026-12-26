@@ -234,6 +234,12 @@ const referenceContract = {
     "- Any other error: report it once; it adds no phase block.",
     "Never open a second run for the same work.",
   ],
+  '## Mark a new plan': [
+    "Only when the open run returned `protocol: quality-evidence/v1`, write `<!-- AWM:PROTOCOL quality-evidence/v1 -->` alone,",
+    "outside code fences, in the header of a new plan before its first `awm plan validate`.",
+    "Never edit an admitted plan to add it: it keeps the provenance it was admitted under.",
+    "The comment without that run certifies nothing.",
+  ],
   '## Bind the workspace': [
     "Bind only a run whose `open` returned a protocol. Once the workspace is chosen or created, run from the starting checkout:",
     "```",
@@ -252,7 +258,7 @@ const referenceContract = {
     "recorded stays unknown. A declaration can add obligations, never remove them.",
   ],
   '## Planless correction': [
-    "For a standalone debugging run that negotiated a protocol and has no plan under `docs/plans/`. Do not invoke",
+    "For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke",
     "`post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted",
     "plan, and QA would send the work back to `systematic-debugging`.",
     "1. Commit everything, then run `awm sensors run` on that commit.",
@@ -350,4 +356,68 @@ test('ENT-01: the development flow index matches the Lifecycle State table', () 
   const extra = text.replace('| `awm-retro-complete` | Finishing |', '| Extra | Extra | `extra-skill` | | |\n| `awm-retro-complete` | Finishing |');
   assert.notEqual(extra, text);
   assert.throws(() => assertLifecycleIndex(extra));
+});
+
+// R2 (quality evidence): verifiable design and proportionate proofs.
+const specContract = 'skills/brainstorming/references/spec-contract.md';
+const authoringRef = 'skills/writing-plans/references/compact-authoring-v1.md';
+const reviewerPrompt = 'skills/writing-plans/plan-document-reviewer-prompt.md';
+const exampleLines = (name) => read(`tests/fixtures/authoring-v1/${name}.md`).split('\n');
+// Removing each clause from its governing section must break the contract.
+function pinClauses(file, heading, clauses) {
+  const text = read(file);
+  requireClauses(text, heading, clauses);
+  for (const clause of clauses) assert.throws(() => requireClauses(text.replace(clause, ''), heading, clauses), /missing normative clause/, `${file}: ${clause}`);
+}
+function assertRegressionOracle(plan) {
+  const manifest = JSON.parse(plan.match(/START v1 -->\n([\s\S]*?)\n<!-- AWM:COMPACT-SLICES:END/)[1]);
+  const [requirement] = manifest.requirements;
+  const between = (from, to) => plan.slice(plan.indexOf(`\n${from}\n`), plan.indexOf(`\n${to}\n`)).split('\n');
+  const stated = between('#### Implementation', '#### Edge cases').filter((line) => line.startsWith(`${requirement}: `));
+  assert.equal(stated.length, 1, 'the requirement is stated once under its stable ID');
+  assert.match(stated[0], /\b(?:IF|WHEN) .+SHALL .+ Before: .+ After: /, 'condition, result, before and after');
+  const proofs = between('#### Evidence', '#### Fallback').filter((line) => line.startsWith('Prueba |'));
+  assert.equal(proofs.length, 1, 'one proof per requirement');
+  const [, id, failure, command] = proofs[0].split(' | ');
+  assert.equal(id, requirement, 'the proof names the requirement it proves');
+  assert.ok(failure, 'the proof names an observable failure');
+  assert.ok(manifest.slices[0].redCommands.includes(command), 'the proof runs in RED');
+}
+test('DIS-01: regression oracle — the design contract links ID, original failure and corrected behavior', () => {
+  pinClauses(specContract, '## Verifiable requirements', [
+    'Each requirement states a stable ID, its condition (the error condition included) and a result someone can observe.',
+    'For a defect, also state the current behavior, the expected one and the case that separates them.',
+  ]);
+  for (const name of ['private-transformation', 'shared-contract']) {
+    const plan = exampleLines(name).join('\n');
+    assertRegressionOracle(plan);
+    assert.throws(() => assertRegressionOracle(plan.replace(' Before: ', ' ')), /before and after/);
+    assert.throws(() => assertRegressionOracle(plan.replace(/^Prueba \| RF-[0-9.]+/m, 'Prueba | RF-9.9')), /names the requirement/);
+  }
+  pinClauses('skills/writing-plans/SKILL.md', '## Slice Structure', [
+    'Read `references/compact-authoring-v1.md` before writing slices and apply it to every new plan, v1 or v2: mark, one `Impacto` line per slice, one `Prueba` line per requirement.',
+  ]);
+  pinClauses('skills/writing-plans/references/compact-slices-v1.md', '## Canonical slice prose', [
+    'A new plan also follows `compact-authoring-v1.md`; the example below is the unmarked historical form.',
+  ]);
+  assert.ok(read('skills/writing-plans/references/compact-slices-v2.md').includes('`compact-authoring-v1.md`'), 'v2 keeps the authoring lines');
+});
+
+test('PLN-03: false positive — a constant assertion with the right ID and command is rejected in review', () => {
+  pinClauses(reviewerPrompt, '## What to Check', [
+    '| Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |',
+  ]);
+  pinClauses(reviewerPrompt, '## Calibration', ['a proof that cannot fail on the defect']);
+  pinClauses(authoringRef, '## Requirements and proofs', [
+    'Choose the shortest case that fails because of the regression. Reuse coverage that already does; justify any costly walkthrough.',
+    'Declare each source once in the manifest; slices cite its ID.',
+  ]);
+  pinClauses(authoringRef, '## Not a proof', [
+    'This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the plan reviewer rejects it.',
+  ]);
+  // The tautology differs from the useful proof only in the failure it claims: shape cannot tell them apart.
+  const useful = exampleLines('private-transformation').find((line) => line.startsWith('Prueba |')).split(' | ');
+  const tautology = section(read(authoringRef), '## Not a proof').split('\n').find((line) => line.startsWith('Prueba |')).split(' | ');
+  assert.deepEqual([tautology[1], tautology[3]], [useful[1], useful[3]]);
+  assert.notEqual(tautology[2], useful[2]);
 });

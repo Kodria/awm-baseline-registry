@@ -1,7 +1,7 @@
 # Compact Slices v2
 
 V2 is a separate compact schema. It retains every v1 manifest and five-section
-prose requirement, adding exactly one field: each slice has one
+prose requirement, `compact-authoring-v1.md` lines included, adding exactly one field: each slice has one
 `implementerProfile` of `mechanical`, `integration`, or `judgment`. Never put a
 model, vendor, selection, policy digest, or capability receipt in a plan.
 

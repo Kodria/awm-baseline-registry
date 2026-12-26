@@ -26,6 +26,13 @@ once, in the checkout where you start (add `--base <ref>` when the branch delive
 
 Never open a second run for the same work.
 
+## Mark a new plan
+
+Only when the open run returned `protocol: quality-evidence/v1`, write `<!-- AWM:PROTOCOL quality-evidence/v1 -->` alone,
+outside code fences, in the header of a new plan before its first `awm plan validate`.
+Never edit an admitted plan to add it: it keeps the provenance it was admitted under.
+The comment without that run certifies nothing.
+
 ## Bind the workspace
 
 Bind only a run whose `open` returned a protocol. Once the workspace is chosen or created, run from the starting checkout:
@@ -51,7 +58,7 @@ recorded stays unknown. A declaration can add obligations, never remove them.
 
 ## Planless correction
 
-For a standalone debugging run that negotiated a protocol and has no plan under `docs/plans/`. Do not invoke
+For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke
 `post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted
 plan, and QA would send the work back to `systematic-debugging`.
 

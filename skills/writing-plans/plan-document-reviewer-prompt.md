@@ -31,6 +31,8 @@ Dispatch a general-purpose subagent:
     | Compact sources | Reject unowned requirements and unsafe delegation; sources must be authoritative stable IDs and insufficient facts must be inlined, never sent to “inspect the repo” |
     | Compact gates | Reject omitted CLI validation/currentness: `awm plan validate` must precede handoff and `awm preflight --require-current` must block stale or missing-strict support |
     | Compact-only admission | Reject every successful legacy execution route: unmarked input requires separate migration; invalid/future input blocks, never Task/Tracks fallback. Require `awm plan admit` before dispatch and lifecycle transition with current digest, and a bound journal for `awm-routed` work or opted-in durable custody |
+    | Impact | In a newly authored plan, reject a missing authoring mark, a `full-context` slice that does not say what exceeds its boundary, and a changed contract without its interface or consumers |
+    | Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |
     | Efficiency evidence | Reject an efficiency/non-inferiority claim based on structural evidence alone |
 
     (If the spec intentionally has no `## Requirements` section — a trivial one-file diff per the tier guardrail — the three rows above do not apply; do not flag their absence.)
@@ -49,7 +51,7 @@ Dispatch a general-purpose subagent:
 
     Approve unless there are serious gaps — missing requirements from the spec,
     contradictory steps, placeholder content, untraceable requirements, a missing unattended
-    empirical gate, or tasks
+    empirical gate, a proof that cannot fail on the defect, or tasks
     so vague they can't be acted on.
 
     ## Output Format

@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-version: "2.5.0"
+version: "2.6.0"
 license: Apache-2.0
 description: Use when you have a spec or requirements for a multi-step task, before touching code
 ---
@@ -142,6 +142,7 @@ Extends `verify-cmd-source-before-documenting` from documentation to plan author
 
 ## Slice Structure
 
+Read `references/compact-authoring-v1.md` before writing slices and apply it to every new plan, v1 or v2: mark, one `Impacto` line per slice, one `Prueba` line per requirement.
 Use the exact manifest/anchor/five-subsection structure in
 `references/compact-slices-v1.md`. Declare unique owned requirement IDs, contained stable
 sources, tokenized inert RED/GREEN commands, closureCommands, dependencies, grouping

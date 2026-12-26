@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-version: "1.3.0"
+version: "1.3.1"
 license: Apache-2.0
 description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
 ---
@@ -54,7 +54,7 @@ The rows after `tdd` apply only when all three hold: debugging is the standalone
 exits 0, and `cycle open` returned a protocol (not `protocol: null`). Otherwise they do not apply: after `tdd`
 continue as Phases 4 and 5 say, return to the caller when another skill invoked this one, and start no QA,
 docs or finishing from here.
-When they apply and there is no plan under `docs/plans/`, follow `Planless correction` in the quality cycle
+When they apply and there is no plan for this correction, follow `Planless correction` in the quality cycle
 reference instead of those skills: never send a planless correction to `post-implementation-qa`, which
 delegates it back here.
 
