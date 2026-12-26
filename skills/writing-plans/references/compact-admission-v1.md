@@ -15,7 +15,8 @@ assignment; ambiguity blocks instead of picking the newest file.
 
 ## Normative admission protocol
 
-- Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition.
+- Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.
+- After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA's last full run and launch no sensor or test.
 - Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.
 - `migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.
 - Missing command/strict support, stale or unverifiable consumed CLI/registry contracts, or non-pass sensor evidence blocks; show named components and actionable diagnostics, never bypass.
@@ -44,3 +45,19 @@ remain mandatory when journal-first applies; admission never substitutes for tho
 Read `../../subagent-driven-development/references/evidence-capsule-v1.md` before role dispatch,
 unchanged. Read `../../setup-sensors/references/registry-closure-policy-r8.md` for the sole
 normative registry sensor opt-out exception; opt-out evidence must be versioned and deliberate.
+
+## Admission after QA
+
+One list of argument vectors per transition. `PLAN_PATH` and `TARGET` are the only placeholders;
+pass each vector to `awm` as separate arguments, never through a shell. Only `plan admit` belongs here.
+
+<!-- AWM:POST-QA-ADMISSION v1 -->
+```json
+{
+  "docs": [["plan", "admit", "PLAN_PATH", "--provider", "TARGET", "--cwd", ".", "--require-current", "--json"]],
+  "retro": [["plan", "admit", "PLAN_PATH", "--provider", "TARGET", "--cwd", ".", "--require-current", "--json"]],
+  "close": [["plan", "admit", "PLAN_PATH", "--provider", "TARGET", "--cwd", ".", "--require-current", "--json"]]
+}
+```
+
+A technical change found in any of these phases is not admitted here: return to execution and QA.

@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-version: "2.5.0"
+version: "2.6.0"
 license: Apache-2.0
 description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR/MR, or cleanup
 ---
@@ -23,7 +23,7 @@ a native child dispatch, and block a mismatched or unknown routing observation.
 
 Guide completion of development work by presenting clear options and handling chosen workflow.
 
-**Core principle:** Verify tests → Present options → Change Record → Execute choice → Clean up.
+**Core principle:** Confirm the verified result → Present options → Change Record → Execute choice → Clean up.
 
 **Announce at start:** "I'm using the finishing-a-development-branch skill to complete this work."
 
@@ -49,28 +49,20 @@ El Step 4.1 (Change Record) corre igual que en modo interactivo: si `awm sensors
 
 ### Step 1: Verify Tests
 
-**Before presenting options, verify tests pass:**
+**Before presenting options, confirm the recorded result, without running it again.** Finishing follows QA and runs no test and no sensor: reuse the last full run of QA, or CI for this commit (or for one that only documentation, phase marks or records follow).
 
-The full suite runs once per candidate. Reuse the result of QA or CI for this commit (or for one that only
-documentation, phase marks or records follow); run it only when no such result exists.
-
-```bash
-# Run project's test suite
-npm test / cargo test / pytest / go test ./...
+**If that run failed, none covers this candidate, or a technical change followed it:**
 ```
-
-**If tests fail:**
-```
-Tests failing (<N> failures). Must fix before completing:
+Tests failing or not verified (<reason>). Must fix before completing:
 
 [Show failures]
 
-Cannot proceed with merge/PR/MR until tests pass.
+Cannot proceed with merge/PR/MR until QA covers this candidate.
 ```
 
-Stop. Don't proceed to Step 2.
+Stop. Return to execution and QA; don't proceed to Step 2.
 
-**If tests pass:** Continue to Step 2.
+**If it passed:** Continue to Step 2.
 
 ### Step 2: Determine Base Branch
 
@@ -125,6 +117,8 @@ present were not authorized; keep them.
 
 #### Step 4.1: Change Record (Options 1 & 2 only)
 
+**Quality run.** WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal, from step 4: it closes the run, commits the audit record and creates the record from the sealed receipt. The narrative and opt-out rules below still apply; step 2 does not run.
+
 **Runs only on the integration paths (Option 1 Merge, Option 2 PR/MR), before the merge/push below. Skip entirely for Options 3 and 4.**
 
 Every integrated change leaves one Change Record (`awm.change-record/v1`) at `docs/changes/<YYYY-MM-DD>-<slug>.md`: a short, structured answer to what the change did, what was verified and what a human still has to validate, readable without the code. The CLI derives the deterministic fields (`type`, `scope`, `semver`, `breaking`, `modules`, `verification`) from git and from the sensor-run receipt; you write only the narrative.
@@ -134,7 +128,7 @@ Every integrated change leaves one Change Record (`awm.change-record/v1`) at `do
 **Before step 1, read the plan's `**Change Record:**` header.** `ninguno — <razón>` → commit any pending work (step 1), then go straight to **Trivial changes (opt-out)** below; steps 2–6 do not run. Otherwise its slug is the `<slug>` of steps 3–6, once you check that it matches `^[a-z0-9]+(-[a-z0-9]+)*$` and has at most 64 characters (a header slug that does not → stop and report the malformed header; never pass it to a shell); for a plan without the header, derive the slug from the branch name: lowercase it, replace each run of characters outside `[a-z0-9]` with `-`, trim leading and trailing `-`, and cut it to 64 characters (trimming a trailing `-` again), so it matches `^[a-z0-9]+(-[a-z0-9]+)*$`. Pass `--base <base-branch>` (from Step 2) to every `awm change new` and `awm change validate` call of this step, so the CLI derives and validates against the same base.
 
 1. **Commit.** Read `git status` and commit the pending work of this change with a conventional-commit subject (`type(scope): subject`); stage files by name, and never commit untracked files that are not part of the change (sensor or build output, local scratch) — if they keep the tree dirty, stop and report them instead: the CLI derives `type`, `scope` and `semver` only from conventional subjects, and fails with `no-conventional-commits` when the branch has none. The working tree must be clean: a dirty tree gets no sensor receipt.
-2. **Run the sensors:** `awm sensors run` (full gate, no `--slice`/`--fast`/`--slow`/`--no-cache` — RF-5.5/5.6 / RF-6.1; valid `cached: true` passes are acceptable). A full run on a clean tree writes the receipt `.awm/sensors/runs/<commit>.json` (local, never committed). Read the JSON's `mode` before its `overall`:
+2. **Run the sensors:** `awm sensors run` (full gate, no `--slice`/`--fast`/`--slow`/`--no-cache` — RF-5.5/5.6 / RF-6.1; valid `cached: true` passes are acceptable). Run it only when `.awm/sensors/runs/$(git rev-parse HEAD).json` does not exist: `awm change new` binds the record to the receipt of HEAD and fails with `receipt-missing` after any later commit, documentation and retro ones included. This is the one launch allowed after QA (it runs the project's sensors, tests among them) and it opens no new verification round. A full run on a clean tree writes the receipt `.awm/sensors/runs/<commit>.json` (local, never committed). Read the JSON's `mode` before its `overall`:
    - `"mode": "opt-out"` or `"mode": "native-gate"` → the project deliberately declares no AWM sensors (`reason` is `opt-out-declared` or `native-gate-declared`). The run reports `"overall": "not_certified"` and exits 1, and this is the only non-pass verdict that does not stop: no receipt can exist, so no record can be certified. State the limitation once, in the final report and in the PR/MR body (`Change Record: no generado — el proyecto declara sensores <mode>; no hay receipt que certifique la verificación`), and continue to the merge/push without a record. Never invent one, and never add `Change-Record: none` to hide it: `awm changes list` reports the change as `missing`, which is the truth.
    - Any other `overall` than `pass` (including the modes `missing` and `invalid`) → stop exactly as for failing tests in Step 1: report its `overall`, `mode`, `reason` and `remedy`, and do not merge or push.
    - `overall: pass` with a stderr line `no sensor receipt written: <reason>` → if the reason is uncommitted changes of this change, commit them as in step 1 and run this step again; for any other reason, stop and report it — never edit `.awm/sensors.json` to obtain a receipt.
@@ -147,7 +141,7 @@ Every integrated change leaves one Change Record (`awm.change-record/v1`) at `do
 
    Never edit the derived fields by hand: validation recomputes them.
 5. **Commit the record** on its own: `git add docs/changes/<file>`, then `git commit -m "docs(changes): add change record <slug>"`. A commit that only touches `docs/changes/` changes neither the derived fields nor what the receipt certifies.
-6. **Validate:** `awm change validate --strict`. Exit 0 → continue. Non-zero → stop: report every diagnostic, and never merge or push past a failing strict validation, in either mode. Fix it and repeat from the step the diagnostic points to: `pending-content`, `field-invalid` or `body-section-missing` → step 4, then commit the fix; `record-uncommitted` → step 5; `code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3; `verification-not-passing` → fix the sensors and commit, then step 2 and `--refresh` in step 3. Any other code → stop and report it; do not improvise a fix.
+6. **Validate:** `awm change validate --strict`. Exit 0 → continue. Non-zero → stop: report every diagnostic, and never merge or push past a failing strict validation, in either mode. Fix it and repeat from the step the diagnostic points to: `pending-content`, `field-invalid` or `body-section-missing` → step 4, then commit the fix; `record-uncommitted` → step 5; `code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3; `verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3. Any other code → stop and report it; do not improvise a fix.
 
 **Trivial changes (opt-out):** only when the plan declares `**Change Record:** ninguno — <razón>`, or, in interactive mode, when the human decides so for a change too small to merit a record (a version bump, a typo). Never choose it on your own judgment, and never after any of steps 2–6 failed: that would turn an inability to certify into an exemption. Make the opt-out commit the branch's last commit, with the reason in the commit body and the trailer `Change-Record: none` in the final paragraph. Commit any pending work first (`git add` and a conventional subject); `--allow-empty` is only for when nothing is pending. Pass the message through a quoted heredoc, so a reason taken from the plan (backticks, `$(…)`) is never run by the shell, and put any attribution trailers (`Co-Authored-By:` and the like) in that same final paragraph, never after it:
 
@@ -180,10 +174,10 @@ git pull
 # first-parent history, so a fast-forward would list each code commit as missing)
 git merge --no-ff <feature-branch>
 
-# Verify tests on merged result
-<test command>
+# Run no tests here. If the base brought commits since the last full run, undo the merge
+# and use Option 2 (CI verifies the merged result) or return to QA.
 
-# If tests pass
+# If the merge is clean and covered
 git branch -d <feature-branch>
 ```
 
@@ -299,9 +293,9 @@ git worktree remove <worktree-path>
 
 ## Common Mistakes
 
-**Skipping test verification**
+**Skipping the verified result**
 - **Problem:** Merge broken code, create failing PR/MR
-- **Fix:** Always verify tests before offering options
+- **Fix:** Confirm the recorded full run before offering options; do not repeat it
 
 **Open-ended questions**
 - **Problem:** "What should I do next?" → ambiguous
@@ -339,7 +333,7 @@ git worktree remove <worktree-path>
 
 **Never:**
 - Proceed with failing tests
-- Merge without verifying tests on result
+- Merge a result that no full run or CI covers
 - Delete work without confirmation
 - Force-push without explicit request
 - Delete `.stitch/designs/` artifacts in this phase
@@ -349,7 +343,7 @@ git worktree remove <worktree-path>
 - Invent a Change Record or edit its derived fields by hand
 
 **Always:**
-- Verify tests before offering options
+- Confirm the recorded test result before offering options
 - Present exactly 4 options (modo desatendido exceptuado: ver sección "Modo desatendido")
 - Get typed confirmation for Option 4
 - Clean up worktree for Options 1 & 4 only

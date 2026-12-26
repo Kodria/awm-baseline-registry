@@ -1,8 +1,8 @@
 ---
 name: harness-retro
-version: "3.2.1"
+version: "3.3.0"
 license: Apache-2.0
-description: Use as the terminal learning phase of development-process — reads the per-branch findings ledger (awm ledger), presents the session's findings and wins interactively, and cures each into a concrete, durable rule (remediation tree / CONSTITUTION.md / AGENTS.md) so the agent stops repeating mistakes. Ledger-driven, not dependent on human recall.
+description: Use as the terminal learning phase of development-process — reads the per-branch findings ledger (awm ledger), presents the session's findings and wins interactively, and cures each into a concrete, durable rule (CONSTITUTION.md / AGENTS.md, or a proposed sensor rule) so the agent stops repeating mistakes. Ledger-driven, not dependent on human recall.
 ---
 
 # Harness Retro
@@ -22,7 +22,7 @@ new dispatch.
 
 ## Overview
 
-`harness-retro` is the terminal learning phase of `development-process`. It reads the branch ledger accumulated during the session (populated by SDD reviewers, post-qa, post-implementation-docs, sensors, and debugging phases), presents every item to the user interactively, and cures the approved ones into the remediation tree or existing delivered docs.
+`harness-retro` is the terminal learning phase of `development-process`. It reads the branch ledger accumulated during the session (populated by SDD reviewers, post-qa, post-implementation-docs, sensors, and debugging phases), presents every item to the user interactively, and cures the approved ones into existing delivered docs, or records a proposal for the remediation tree.
 
 **Announce at start:** "I'm using the harness-retro skill to review this session's findings and cure them into the harness."
 
@@ -41,6 +41,14 @@ new dispatch.
 
 **Empty-ledger consistency check (mandatory before fast-exit):** an empty ledger is only legitimate if nothing was found during the cycle. Cross-check against the session evidence: did the spec/quality reviewers report issues? Did `post-implementation-qa` present findings (Track A/B in the plan or QA report)? Did `post-implementation-docs` log an unverifiable claim as a gap? If findings were reported anywhere but the ledger is empty, the learning pipeline is broken — **that IS the retro finding**. Do not fast-exit: trace where the `awm ledger add` instruction was dropped (inline prompt instead of template? missing gate?), cure the gap in the responsible skill, and log it. An empty ledger after a cycle with findings is contradictory evidence, never a clean bill.
 
+## No verification run here
+
+Retro follows QA: it runs no sensor and no test, and reuses QA's last full run. A suggestion creates no configuration, code or test: retro writes prose rules only, and a sensor-catchable finding becomes a proposal for a next cycle.
+
+## Quality run
+
+WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal: it replaces how Step 7 writes, and Steps 9 to 11. Present and classify as below.
+
 ## Modo de ejecución (lectura del campo)
 
 Al arrancar, usa únicamente el plan activo y la identidad confirmados por admission; lee su línea `**Modo de ejecución:**` desde esos mismos bytes validados:
@@ -49,7 +57,7 @@ Al arrancar, usa únicamente el plan activo y la identidad confirmados por admis
 - `desatendido` → aplica la sección **Modo desatendido** de este skill.
 - Cualquier otro valor → trátalo como `interactivo` y avisa al usuario: "Valor inválido en `Modo de ejecución`: `<valor>` — usando modo interactivo."
 
-El modo desatendido quita pausas, no controles: los gates (sensor, ledger, reconciliation, anti-bias, drift plan-vs-código) corren idénticos en ambos modos.
+El modo desatendido quita pausas, no controles: los gates (ledger, reconciliation, anti-bias, drift plan-vs-código) corren idénticos en ambos modos.
 
 ### Modo desatendido
 
@@ -59,7 +67,7 @@ WHEN el modo es `desatendido`, el paso 3 del checklist no presenta ítem por ít
 - **Record** every proposed new remedy or unauthorized change in `docs/harness-retros.md` as a recommendation; do not apply it without authority.
 - **Discard** the remainder without asking, documenting each dismissal and its reason in `docs/harness-retros.md` (section "Descartes").
 - The remaining steps run identically: classify, draft only an authorized rule, integrate it
-  without context removal, apply, **verify the rule fires**, commit, log, archive, and add the
+  without context removal, apply, check the rule text, commit, log, archive, and add the
   marker.
 
 ## Checklist
@@ -75,7 +83,7 @@ You MUST create a task for each item and complete them in order:
    new lesson into the relevant existing section while retaining existing context; organize or
    compact presentation only without removing content
 7. **Apply the authorized rule** — edit the target file
-8. **Verify the rule fires** (for sensor rules) — manufacture the failure, run the sensor, confirm it catches it
+8. **Check the rule text** — read it against the finding; nothing is executed
 9. **Commit** the rules
 10. **Log the retro** — append to `docs/harness-retros.md`
 11. **Capture and close the retro** — capture cycle evidence, run `awm ledger archive`, and add the `awm-retro-complete` marker
@@ -85,7 +93,7 @@ You MUST create a task for each item and complete them in order:
 ```
 Session finding
 ├── structural / security / logic (sensor-catchable)
-│   └── remediation tree: eslint.config.awm.mjs / .semgrep.awm.yml / tests/structural/
+│   └── proposal for a next cycle: eslint.config.awm.mjs / .semgrep.awm.yml / tests/structural/
 ├── process (project rule)
 │   └── CONSTITUTION.md
 └── agent working-style + wins
@@ -96,7 +104,7 @@ Session finding
 
 | Class | Cured target (existing, delivered) |
 |---|---|
-| structural / security / logic (sensor-catchable) | remediation tree: `eslint.config.awm.mjs` / `.semgrep.awm.yml` / `tests/structural/` |
+| structural / security / logic (sensor-catchable) | proposal in `docs/harness-retros.md`: the rule or test a next cycle should build |
 | process (project rule) | `CONSTITUTION.md` |
 | agent working-style + **wins** | `AGENTS.md` |
 
@@ -154,45 +162,12 @@ Apply the heuristics from the table above. State the classification out loud:
 
 ### 5. Draft the rule
 
-Write the actual rule, not a description. Examples by class:
-
-**structural (ESLint):**
-```js
-// eslint.config.awm.mjs — added rule
-{
-  rules: {
-    'no-restricted-syntax': ['error', {
-      selector: "CallExpression[callee.name='setTimeout'][arguments.length=1]",
-      message: 'setTimeout requires an explicit delay argument.',
-    }],
-  },
-}
-```
-
-**logic (structural test):**
-```ts
-// tests/structural/no-implicit-any-fallback.test.ts
-import { parseConfig } from '../../src/config';
-
-test('parseConfig returns explicit error on empty input', () => {
-  expect(() => parseConfig('')).toThrow(/empty config/);
-});
-```
+Write the actual rule, not a description. For structural, logic and security findings, write the proposal: the defect, and the lint, Semgrep or structural test that would catch it. For the other classes, the text itself:
 
 **process (CONSTITUTION.md):**
 ```markdown
 ## Process
 - Before invoking a destructive Bash command (rm, drop, truncate), MUST confirm with the user when not in CI.
-```
-
-**security (Semgrep):**
-```yaml
-# .semgrep.awm.yml — added rule
-- id: no-eval-on-user-input
-  pattern: eval($USER_INPUT)
-  message: eval() on user input — use a parser/validator instead.
-  severity: ERROR
-  languages: [javascript, typescript]
 ```
 
 **agent lesson/win (AGENTS.md):**
@@ -255,18 +230,11 @@ retro that added 3KB is not a failure — it is a line in the log that the next
 
 ### 7. Apply
 
-Use the native file-editing mechanism to add the rule to the target file. If the file doesn't exist (e.g. `tests/structural/` is new), create it and any required scaffolding.
+Use the native file-editing mechanism to add the authorized prose rule to `CONSTITUTION.md` or `AGENTS.md`. Proposals go to the retro log, never into configuration, code or tests.
 
-### 8. Verify the rule fires
+### 8. Check the rule text
 
-For sensor-catchable rules (structural, logic, security), manufacture the original failure and confirm the sensor catches it:
-
-```bash
-awm sensors run    # for tsc/eslint rules
-npm test -- tests/structural   # for structural tests
-```
-
-Expected: the sensor fails on the manufactured case. Then revert and re-run — sensors should pass cleanly.
+Read the rule against the finding it prevents: whoever follows it would not repeat the failure. Run nothing.
 
 ### 9. Commit
 
@@ -284,8 +252,8 @@ Append (or create) `docs/harness-retros.md`:
 
 - **Class:** structural | logic | process | security | agent
 - **Occurrences (ledger count):** N
-- **Rule:** path:line of the new rule
-- **Sensor:** which sensor catches it (typecheck | lint | security | structural-test | constitution | agents-md)
+- **Rule:** path:line of the new rule | proposal
+- **Sensor:** which sensor would catch it (typecheck | lint | security | structural-test | constitution | agents-md)
 - **Descartes (modo desatendido):** <signature — razón> | ninguno
 ```
 
@@ -369,7 +337,7 @@ NODE
 case "$capture_state" in
   ready)
     test -n "$active_provider" || { echo 'Native active_provider is required.' >&2; exit 1; }
-    awm plan admit "$active_plan" --provider "$active_provider" --cwd . --require-current --verify-sensors --json || exit 1
+    awm plan admit "$active_plan" --provider "$active_provider" --cwd . --require-current --json || exit 1
     awm job gate || exit 1
     awm evidence capture --plan "$active_plan" || {
       echo 'Cycle evidence capture failed; the ledger will not be archived.' >&2
@@ -385,7 +353,7 @@ esac
 ```
 
 Do not execute the capture command in the missing state. Report the skip and name durable
-manual/native tests, sensors, distinct review and QA evidence. Administrative bootstrap
+manual/native tests, sensors, distinct review and QA evidence already recorded. Administrative bootstrap
 abandonment additionally needs the verified explicit `awm watch archive-unused --plan "$active_plan"`
 receipt; it is never a completed journal cycle or future unattended admission. If evidence is
 missing, block rather than invent a cycle. Corrupt or nonterminal state requires reviewed
@@ -401,9 +369,9 @@ There is no CLI marker-edit command; never invent a lifecycle command, fabricate
 Validate the updated bytes with `awm plan validate "$active_plan" --cwd . --json` and retain the new CLI-derived identity.
 If a real current branch binding exists, use the existing `awm watch rebind --plan "$active_plan"` only when its actual binding/proof preconditions permit; otherwise block for reviewed recovery.
 When the current branch query is missing, do not rebind or initialize a journal: retain the evidenced no-journal skip and the admission mode's existing requirements.
-The pre-edit capture remains historical: rerun genuine affected verification when its fingerprint or current-evidence proof includes the changed plan; never relabel or re-fingerprint old PASS evidence.
-Use the existing obligation, supervisor-issued generation and declared paths/satisfies for a required rerun; unavailable custody or proof blocks, never substitutes an invented command or token.
-Re-admit the exact updated plan identity with all required currentness, sensor, journal and custody gates before the next lifecycle phase; a marker alone authorizes nothing.
+The pre-edit capture remains historical: never relabel or re-fingerprint old PASS evidence, and the marker edit reruns no sensor or test.
+A gate that asks for new verification because of that edit blocks and is reported to the owner; retro never launches it or invents a command or token.
+Re-admit the exact updated plan identity with all required currentness, journal and custody gates, without `--verify-sensors`, before the next lifecycle phase; a marker alone authorizes nothing.
 
 ```markdown
 <!-- awm-retro-complete: YYYY-MM-DD -->
@@ -415,7 +383,7 @@ Re-admit the exact updated plan identity with all required currentness, sensor, 
 - **Treating recurrence count as a hard gate.** Count is a signal to weigh, not a threshold to pass. A single high-severity finding may be worth structuralizing. (Modo desatendido usa recurrencia/severidad/sistemicidad como criterio mecánico de triage por diseño — ver sección "Modo desatendido" — pero eso no lo convierte en gate único: cualquiera de los tres es suficiente, y `blocker` o sistémico solos también curan.)
 - **Drafting a "philosophical" rule instead of an enforceable one.** "Code should be readable" is a wish, not a rule.
 - **Replacing the regression test with the harness rule.** Both should exist — the test asserts the specific case is fixed, the rule prevents the class of cases from returning.
-- **Letting AI write the logic structural test.** The skill drafts, the human owns approval. (Modo desatendido es la excepción documentada: el agente aplica sin aprobación por ítem — ver sección "Modo desatendido" — pero conserva el paso de verificación que la regla dispara antes de comitear.)
+- **Writing a lint rule or test during retro.** It is code: it needs its own cycle, with tests and QA. Record the proposal.
 - **Appending raw entries to CONSTITUTION.md / AGENTS.md** without integrating
   them into an existing section — these docs are delivered every session and
   must stay understandable; organization or compaction never removes content.

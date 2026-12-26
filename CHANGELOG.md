@@ -2,6 +2,24 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## feat(process): no verification after QA in docs, retro and finishing (R4) — 2026-12-26
+
+- After QA, `post-implementation-docs`, `harness-retro` and `finishing-a-development-branch` run no
+  sensor and no test: they cite QA's last full run; admission in those transitions drops
+  `--verify-sensors` (typed argv per transition in `compact-admission-v1.md`).
+- Retro writes prose rules only; a sensor-catchable finding is a proposal for a next cycle, not code.
+- Exception, without a negotiated protocol: `awm change new` needs a receipt of HEAD, so finishing runs
+  `awm sensors run` once when a later commit left HEAD without one (published 9.24.3 and the prerelease
+  CLI both answer `receipt-missing`).
+- With a negotiated protocol: after the seal, documents are written only through `cycle apply` to
+  destinations the approved write policy grants, then `cycle finish`; no sensor run is needed.
+- `protocol: null` now abandons the opened run: left open it freezes the sensors after the QA mark.
+- The `--fast` `skipped` exception also requires a `reason` not starting with `quality-cycle-`.
+
+Versions: development-process 2.5.0, executing-plans 2.4.1, finishing-a-development-branch 2.6.0,
+harness-retro 3.3.0, post-implementation-docs 2.4.0, subagent-driven-development 2.8.1,
+verification-before-completion 1.8.0, writing-plans 2.7.0. Bundle `dev` stays 4.17.0.
+
 ## feat(process): proportionate execution, verifiable review and seal (R3) — 2026-12-26
 
 - With any CLI: the full suite runs once, on the candidate that is sealed or QA'd (a CI run of

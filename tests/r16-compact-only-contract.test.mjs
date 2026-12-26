@@ -46,7 +46,8 @@ const producer = [
   'Unmarked historical plans are readable migration inputs, never executable; there is no Task/Tracks or legacy execution option.',
 ];
 const admission = [
-  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition.',
+  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.',
+  'After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA\'s last full run and launch no sensor or test.',
   'Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.',
   '`migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.',
   'Missing command/strict support, stale or unverifiable consumed CLI/registry contracts, or non-pass sensor evidence blocks; show named components and actionable diagnostics, never bypass.',
@@ -83,8 +84,9 @@ const retroMarkerClauses = [
   'There is no CLI marker-edit command; never invent a lifecycle command, fabricate COMPLETE, or change an unrelated plan.',
   'Validate the updated bytes with `awm plan validate "$active_plan" --cwd . --json` and retain the new CLI-derived identity.',
   'If a real current branch binding exists, use the existing `awm watch rebind --plan "$active_plan"` only when its actual binding/proof preconditions permit; otherwise block for reviewed recovery.',
-  'The pre-edit capture remains historical: rerun genuine affected verification when its fingerprint or current-evidence proof includes the changed plan; never relabel or re-fingerprint old PASS evidence.',
-  'Re-admit the exact updated plan identity with all required currentness, sensor, journal and custody gates before the next lifecycle phase; a marker alone authorizes nothing.',
+  'The pre-edit capture remains historical: never relabel or re-fingerprint old PASS evidence, and the marker edit reruns no sensor or test.',
+  'A gate that asks for new verification because of that edit blocks and is reported to the owner; retro never launches it or invents a command or token.',
+  'Re-admit the exact updated plan identity with all required currentness, journal and custody gates, without `--verify-sensors`, before the next lifecycle phase; a marker alone authorizes nothing.',
 ];
 function assertRetroMarker(text) {
   const start = text.indexOf('### 11. Capture and close the retro');
@@ -237,7 +239,9 @@ const referenceContract = {
     "once, in the checkout where you start (add `--base <ref>` when the branch delivers elsewhere than the default).",
     "- `protocol: quality-evidence/v1`: keep the `runId` in your report and handoff. Continue it with",
     "  `awm cycle resume --run <id>` from its bound checkout.",
-    "- `protocol: null`: no registry negotiates the protocol; stay in historical mode and ignore the `runId`.",
+    "- `protocol: null`: no registry negotiates the protocol. Release the run with",
+    "  `awm cycle abandon --run <id> --reason protocol-not-negotiated` (left open, it freezes the sensors once QA",
+    "  marks the plan) and stay in historical mode.",
     "- `incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.",
     "- Any other error: report it once; it adds no phase block.",
     "Never open a second run for the same work.",
@@ -275,6 +279,24 @@ const referenceContract = {
     "   each reserved with `--phase qa --scope branch`.",
     "3. `awm cycle seal --run <id> --plan <plan>` and follow its `next` when rejected. It runs no test.",
     "4. A technical change after the seal returns to execution and QA: `awm cycle reopen --run <id>`.",
+  ],
+  '## After the seal': [
+    "For a sealed run with a plan. Docs, retro and finishing launch no sensor and no test. In order:",
+    "1. Commit the plan mark the seal wrote.",
+    "2. Write a guide or a learning only with `awm cycle apply --run <id> --phase <docs|retro> --file <patch.json>`",
+    "   (`{\"path\",\"priorDigest\",\"content\"}`; `priorDigest` is null for a new file), and only to a destination the",
+    "   approved policy grants that phase. Report anything else as a pending proposal: do not write or commit it.",
+    "   Delivery is checked commit by commit, so reverting such a commit does not clear it.",
+    "3. `awm cycle finish --run <id> --phase docs`, then `--phase retro`; commit what each changed. The CLI writes the",
+    "   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
+    "   does not stop the phase; a rejection does.",
+    "4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.",
+    "5. Certified run only: `awm change new <slug>` (it uses the sealed commit's receipt, so run no sensor),",
+    "   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and",
+    "   `awm change validate --strict`. A `not_certified` run gets no record: say so.",
+    "6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.",
+    "A technical change after the seal is rejected as `technical-change`. Only when the owner wants it in this",
+    "delivery, `awm cycle reopen --run <id>` returns the same run to execution and QA.",
   ],
   '## Planless correction': [
     "For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke",
@@ -447,4 +469,55 @@ test('PLN-03: false positive — a constant assertion with the right ID and comm
   const tautology = section(read(authoringRef), '## Not a proof').split('\n').find((line) => line.startsWith('Prueba |')).split(' | ');
   assert.deepEqual([tautology[1], tautology[3]], [useful[1], useful[3]]);
   assert.notEqual(tautology[2], useful[2]);
+});
+
+// R4: the transitions after QA are a typed argv list; none may ask for empirical evidence.
+function assertPostQaAdmission(text) {
+  const block = text.match(/<!-- AWM:POST-QA-ADMISSION v1 -->\n```json\n([\s\S]*?)\n```/);
+  assert.ok(block, 'typed post-QA admission list');
+  const argv = ['plan', 'admit', 'PLAN_PATH', '--provider', 'TARGET', '--cwd', '.', '--require-current', '--json'];
+  assert.deepEqual(JSON.parse(block[1]), { docs: [argv], retro: [argv], close: [argv] });
+}
+test('DOC-01/DOC-02/RET-05: admission after QA is a typed, read-only argv per transition', () => {
+  const text = read(admissionPath);
+  assertPostQaAdmission(text);
+  assert.throws(() => assertPostQaAdmission(text.replace('"--require-current", "--json"]],\n  "close"', '"--require-current", "--verify-sensors", "--json"]],\n  "close"')));
+  assert.throws(() => assertPostQaAdmission(text.replace('AWM:POST-QA-ADMISSION', 'AWM:OTHER')), /typed post-QA/);
+  const commands = name => [...read(`skills/${name}/SKILL.md`).matchAll(/^\s*awm plan admit [^\n]*$/gm)].map(match => match[0]);
+  for (const name of ['post-implementation-docs', 'harness-retro', 'finishing-a-development-branch']) {
+    for (const command of commands(name)) assert.doesNotMatch(command, /--verify-sensors/, name);
+  }
+  assert.equal(commands('harness-retro').length, 1, 'the retro capture admission is inspected');
+});
+
+// R4: the three phases after QA launch nothing, and say so where the agent acts.
+const fences = text => [...text.matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map(match => match[1]).join('\n');
+const launches = /^\s*(?:awm sensors (?:run|hook-fast|baseline)|npm (?:run )?test|<test command>|pytest|cargo test|go test)\b/m;
+const phases = {
+  'post-implementation-docs': ['### Step 5: Revisar sin volver a ejecutar', 'Después de QA esta fase no corre sensores ni tests.'],
+  'harness-retro': ['## No verification run here', 'Retro follows QA: it runs no sensor and no test, and reuses QA\'s last full run. A suggestion creates no configuration, code or test'],
+  'finishing-a-development-branch': ['### Step 1: Verify Tests', 'Finishing follows QA and runs no test and no sensor'],
+};
+function assertNoLaunch(name, text) {
+  const [heading, rule] = phases[name];
+  const start = text.indexOf(`\n${heading}\n`);
+  assert.ok(start >= 0 && text.slice(start, text.indexOf('\n##', start + heading.length + 1)).includes(rule), `${name}: missing rule`);
+  assert.doesNotMatch(fences(text), launches, `${name}: orders a run after QA`);
+  assert.ok(text.includes('WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal'), `${name}: quality run hand-off`);
+}
+test('DOC-02/RET-05: docs, retro and finishing order no sensor or test run', () => {
+  for (const name of Object.keys(phases)) {
+    const text = read(`skills/${name}/SKILL.md`);
+    assertNoLaunch(name, text);
+    assert.throws(() => assertNoLaunch(name, text.replace(phases[name][1], '')), /missing rule/);
+    for (const planted of ['awm sensors run', 'npm test -- tests/structural']) {
+      assert.throws(() => assertNoLaunch(name, `${text}\n\`\`\`bash\n${planted}\n\`\`\`\n`), /orders a run/);
+    }
+    assert.throws(() => assertNoLaunch(name, text.replace('After the seal', 'Elsewhere')), /hand-off/);
+  }
+  const retro = read('skills/harness-retro/SKILL.md');
+  assert.doesNotMatch(retro, /manufacture the (?:original )?failure|run the sensor/i);
+  const proof = read('skills/verification-before-completion/SKILL.md');
+  assert.ok(proof.includes('## After QA closed'), 'completion gate reuses the last full run');
+  assert.doesNotMatch(proof, /docs Step 5, finishing \/ Change Record, and any claim/);
 });

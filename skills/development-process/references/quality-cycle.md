@@ -20,7 +20,9 @@ once, in the checkout where you start (add `--base <ref>` when the branch delive
 
 - `protocol: quality-evidence/v1`: keep the `runId` in your report and handoff. Continue it with
   `awm cycle resume --run <id>` from its bound checkout.
-- `protocol: null`: no registry negotiates the protocol; stay in historical mode and ignore the `runId`.
+- `protocol: null`: no registry negotiates the protocol. Release the run with
+  `awm cycle abandon --run <id> --reason protocol-not-negotiated` (left open, it freezes the sensors once QA
+  marks the plan) and stay in historical mode.
 - `incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.
 - Any other error: report it once; it adds no phase block.
 
@@ -69,6 +71,27 @@ After QA findings are closed and any authorized design cleanup is committed:
    each reserved with `--phase qa --scope branch`.
 3. `awm cycle seal --run <id> --plan <plan>` and follow its `next` when rejected. It runs no test.
 4. A technical change after the seal returns to execution and QA: `awm cycle reopen --run <id>`.
+
+## After the seal
+
+For a sealed run with a plan. Docs, retro and finishing launch no sensor and no test. In order:
+
+1. Commit the plan mark the seal wrote.
+2. Write a guide or a learning only with `awm cycle apply --run <id> --phase <docs|retro> --file <patch.json>`
+   (`{"path","priorDigest","content"}`; `priorDigest` is null for a new file), and only to a destination the
+   approved policy grants that phase. Report anything else as a pending proposal: do not write or commit it.
+   Delivery is checked commit by commit, so reverting such a commit does not clear it.
+3. `awm cycle finish --run <id> --phase docs`, then `--phase retro`; commit what each changed. The CLI writes the
+   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,
+   does not stop the phase; a rejection does.
+4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.
+5. Certified run only: `awm change new <slug>` (it uses the sealed commit's receipt, so run no sensor),
+   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and
+   `awm change validate --strict`. A `not_certified` run gets no record: say so.
+6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.
+
+A technical change after the seal is rejected as `technical-change`. Only when the owner wants it in this
+delivery, `awm cycle reopen --run <id>` returns the same run to execution and QA.
 
 ## Planless correction
 

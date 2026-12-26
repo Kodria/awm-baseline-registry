@@ -40,7 +40,7 @@ when authoritative evidence is insufficient.
    after fixes. If `<slice-start-sha>` is still a placeholder, report `NEEDS_CONTEXT` /
    `BLOCKED` instead of guessing. Never use `--slow` or a no-flag full run as the DONE gate. Fix every
    new finding and rerun until `overall: pass`. Read `overall`, not only the exit code.
-   Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
+   Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
    `not_certified` means no sensors are configured and is never a pass.
    Do not present `--slice` or `--fast` as QA/docs/finish closure evidence.
 5. Commit, self-review, and report back.

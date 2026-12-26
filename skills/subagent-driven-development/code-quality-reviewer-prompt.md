@@ -13,7 +13,7 @@ When `.awm/sensors.json` exists and you are reviewing a task/slice implementer, 
 `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast` (add `--base <slice-start-sha>` with the **controller-injected**
 SHA when `--slice` runs a `sliceCommand`; CLI ≥ 9.23.0 — never invent a base) and require
 `overall: pass`; new findings block approval.
-Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
+Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
  For QA/docs/finish closure surfaces, require a
 no-flag full `awm sensors run` instead. Deterministic sensors/tests outrank judgment.
 

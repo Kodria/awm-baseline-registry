@@ -195,6 +195,8 @@ function assertRecordSequence(text) {
   assert.ok(step.includes('Read `git status` and commit'), 'step 1 must inspect the working tree first');
   assert.ok(step.includes('cut it to 64 characters (trimming a trailing `-` again)'), 'the derived slug must be cut to the 64-character limit');
   assert.ok(step.includes('(local, never committed)'), 'the sensor receipt must stay out of the commits');
+  assert.ok(step.includes('Run it only when `.awm/sensors/runs/$(git rev-parse HEAD).json` does not exist:'), 'the one launch after QA happens only without a receipt of HEAD');
+  assert.ok(step.includes('This is the one launch allowed after QA'), 'no other launch after QA');
   assert.ok(step.includes('if they keep the tree dirty, stop and report them instead'), 'step 1 must stop on a tree kept dirty by unrelated files');
   assert.ok(step.includes('The working tree must be clean: a dirty tree gets no sensor receipt.'), 'step 1 must leave a clean tree');
   assert.ok(step.includes('`"mode": "opt-out"` or `"mode": "native-gate"`'), 'the opt-out sensors mode must be named');
@@ -206,7 +208,7 @@ function assertRecordSequence(text) {
   assert.ok(step.includes('→ step 4, then commit the fix;'), 'content fixes must be committed before revalidating');
   assert.ok(step.includes('`record-uncommitted` → step 5'), 'record-uncommitted must resume at step 5');
   assert.ok(step.includes('`code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3'), 'verification-drift diagnostics must resume at step 2 with a refresh');
-  assert.ok(step.includes('`verification-not-passing` → fix the sensors and commit, then step 2 and `--refresh` in step 3'), 'verification-not-passing must fix the sensors before re-running step 2');
+  assert.ok(step.includes('`verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3'), 'verification-not-passing returns to QA before re-running step 2');
   const optOutAt = step.indexOf('**Trivial changes (opt-out):**');
   assert.ok(optOutAt >= 0, 'Step 4.1 must describe the trivial opt-out');
   const optOut = step.slice(optOutAt);
@@ -369,7 +371,8 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails('`pending-content`, `field-invalid` or `body-section-missing` → step 4', '`pending-content`, `field-invalid` or `body-section-missing` → step 6', /content diagnostics must resume at step 4/);
   fails('`record-uncommitted` → step 5', '`record-uncommitted` → step 4', /record-uncommitted must resume at step 5/);
   fails('`code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3', '`code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 4', /verification-drift diagnostics/);
-  fails('`verification-not-passing` → fix the sensors and commit, then step 2 and `--refresh` in step 3', '`verification-not-passing` → step 6', /fix the sensors before re-running step 2/);
+  fails('`verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3', '`verification-not-passing` → step 6', /returns to QA before re-running step 2/);
+  fails('Run it only when `.awm/sensors/runs/$(git rev-parse HEAD).json` does not exist:', 'Always run it:', /only without a receipt of HEAD/);
   fails('**Trivial changes (opt-out):**', '**Trivial changes:**', /describe the trivial opt-out/);
   fails('or, in interactive mode, when the human decides so', 'or when the agent decides so', /only a human in interactive mode/);
   fails("Make the opt-out commit the branch's last commit", 'Add the opt-out commit', /opt-out commit must close the branch/);

@@ -226,7 +226,7 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
 });
 
 test('EJE-07: --fast with no fast sensor is expected wherever skipped is otherwise a stop', () => {
-  const expected = 'Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.';
+  const expected = 'Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.';
   for (const [file, from, to] of [
     [cycle, '## Full suite frequency', '\n## '],
     [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
