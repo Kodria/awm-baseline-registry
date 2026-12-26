@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compareSemver } from '../scripts/semver.mjs';
+import { assertPortabilityAcceptance, assertPortabilityNegatives } from './portability-acceptance-contract.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = relative => readFileSync(new URL(relative, root), 'utf8');
@@ -295,9 +296,11 @@ test('S3 validation and release workflows run both R15 gates before a release ta
   // A missing step yields -1, which would make every `> install` comparison below
   // trivially true. Assert the step exists before ordering anything against it.
   assert.ok(install >= 0, 'validate workflow must name the certified CLI install step');
-  for (const command of ['node tests/r15-compact-slices-contract.test.mjs', 'node tests/r15-compact-slices-cli-acceptance.mjs']) {
+  for (const command of ['node tests/r15-compact-slices-contract.test.mjs']) {
     assert.ok(validation.indexOf(command) > install, `validate workflow must run ${command} after the certified CLI install`);
   }
+  assertPortabilityAcceptance(validation);
+  assertPortabilityNegatives(validation);
   assert.ok(validation.includes('cli-latest-smoke'), 'validate must keep an advisory latest-CLI smoke job');
   assertR15ReleaseWorkflow(read('.github/workflows/auto-tag.yml'));
 });

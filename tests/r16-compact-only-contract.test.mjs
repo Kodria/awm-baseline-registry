@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as installedAcceptance from './installed-admission-acceptance.mjs';
+import { assertPortabilityAcceptance, assertPortabilityNegatives } from './portability-acceptance-contract.mjs';
 import { compareSemver } from '../scripts/semver.mjs';
 import { assertTableMatchesFlow, flowBlock, statements, stepRows } from './flow-block.mjs';
 
@@ -186,11 +187,18 @@ test('RF-2.5 release metadata and actual tag-producing job require compatible CL
   assert.equal(JSON.parse(read('catalog.json')).bundles.find(entry => entry.name === 'dev').version, bundle.version);
   for (const file of ['.github/workflows/validate.yml', '.github/workflows/auto-tag.yml']) {
     const body = read(file); const install = body.indexOf('Install Context Kernel compatible CLI');
-    for (const command of ['node tests/r16-compact-only-contract.test.mjs', 'node tests/r16-compact-only-cli-acceptance.mjs']) {
+    // validate.yml runs the CLI acceptance through the isolated portability contract below.
+    const direct = file.includes('auto-tag') ? ['node tests/r16-compact-only-cli-acceptance.mjs'] : [];
+    for (const command of ['node tests/r16-compact-only-contract.test.mjs', ...direct]) {
       assert.ok(body.indexOf(command) > install, `${file}: ${command}`);
       if (file.includes('auto-tag')) assert.ok(body.indexOf(command) < body.indexOf('Compute and push next tag'));
     }
   }
+});
+test('R3: portability runs the installed acceptance once, after both installs, and cannot forgive it', () => {
+  const workflow = read('.github/workflows/validate.yml');
+  assertPortabilityAcceptance(workflow);
+  assertPortabilityNegatives(workflow);
 });
 test('RED semantic mutations remove each exact normative rule and every consumer independently', () => {
   for (const [file, heading, clauses] of [
