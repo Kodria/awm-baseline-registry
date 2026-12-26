@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { assertEnvelopeContract, reviewerTemplates } from './verdict-envelope-contract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = source => readFileSync(path.join(root, source), 'utf8');
@@ -442,4 +443,21 @@ test('R3.15 mutation proofs reject roles, second batches, card bodies, provider 
   const runtime = `${Object.values(sources).join('\n')}\n${sdd}\n${qa}`;
   const fixture = { scope: 'R3', requirements: 'R3', surfaces: 'file', sources: 'git show', evidence: 'pass' };
   assert.ok(validateContract({ sources, reference, plan: read('docs/plans/2026-08-25-r2-role-evidence-capsules-plan.md'), fixture, runtimeOverride: runtime.replace('Design Fidelity Propagation Gate (AWM)', 'Design fidelity removed') }).includes('missing preserved gate design fidelity gate'));
+});
+
+const readSkill = relative => readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+test('VAL-10: every role template keeps the same native verdict line for every host', () => {
+  assertEnvelopeContract(readSkill);
+  for (const file of reviewerTemplates) assert.doesNotMatch(readSkill(file).split('AWM-VERDICT')[0].slice(-400), /Claude Code only|Codex only|Cursor only/);
+});
+
+test('QA-02: Track A receives every ID and reports unverified requirements and extra work', () => {
+  const trackA = text => text.slice(text.indexOf('## Track A — Fidelity subagent'), text.indexOf('## Track B — Robustness')).replace(/\s+/g, ' ');
+  const clauses = ['For each ID, verify it is implemented AND tested.', 'partial or untested implementation is a finding',
+    'backward gaps (diff code with no requirement)', 'requirements: <all exact requirement IDs/clauses>'];
+  const check = text => { for (const clause of clauses) assert.ok(text.includes(clause), clause); };
+  const scoped = trackA(readSkill('skills/post-implementation-qa/deep-review-prompt.md'));
+  check(scoped);
+  for (const clause of clauses) assert.throws(() => check(scoped.replace(clause, '')), assert.AssertionError, clause);
 });

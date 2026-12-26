@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-version: "2.4.0"
+version: "2.5.0"
 license: Apache-2.0
 description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR/MR, or cleanup
 ---
@@ -39,7 +39,7 @@ El modo desatendido quita pausas, no controles: los gates (sensor, ledger, recon
 
 ### Modo desatendido
 
-WHEN el modo es `desatendido` AND los tests del Step 1 pasan: omite el menú del Step 3 y ejecuta directamente la **Opción 2 (Push and Create PR/MR)**, que corre primero el Step 3.5 (detección de host), luego el Step 4.0 (retiro de artefactos de diseño) y el Step 4.1 (Change Record) automáticamente, sin prompt. IF los tests fallan, THEN detente y reporta los fallos sin pushear ni crear el PR/MR — igual que en modo interactivo; tests rojos son una pausa legítima que ningún modo salta. La **Opción 4 (Discard)** NUNCA está disponible en modo desatendido: descartar trabajo es una acción destructiva que siempre requiere a un humano.
+WHEN el modo es `desatendido` AND los tests del Step 1 pasan: omite el menú del Step 3 y ejecuta directamente la **Opción 2 (Push and Create PR/MR)**, que corre primero el Step 3.5 (detección de host), y el Step 4.1 (Change Record) automáticamente, sin prompt. IF los tests fallan, THEN detente y reporta los fallos sin pushear ni crear el PR/MR — igual que en modo interactivo; tests rojos son una pausa legítima que ningún modo salta. La **Opción 4 (Discard)** NUNCA está disponible en modo desatendido: descartar trabajo es una acción destructiva que siempre requiere a un humano.
 
 El Step 4.1 (Change Record) corre igual que en modo interactivo: si `awm sensors run` no da `pass`, si `awm change new` termina con exit distinto de cero (salvo `record-exists` de un record que esta rama agregó, que el Step 4.1 resuelve con `--refresh`) o si `awm change validate --strict` sigue con exit distinto de cero después del ciclo de corrección del paso 6 (un intento por diagnóstico que el paso 6 mapea; un código no mapeado, o el mismo diagnóstico repetido tras su corrección, no se reintenta), es una pausa legítima como los tests rojos — detente y reporta el diagnóstico sin pushear ni crear el PR/MR. Solo las limitaciones del Step 4.1 (CLI ausente o anterior a 9.20.0, o sensores declarados opt-out o native-gate) continúan sin record. El opt-out trivial (`Change-Record: none`) solo aplica si el plan lo declara; en modo desatendido nunca lo elijas por criterio propio.
 
@@ -50,6 +50,9 @@ El Step 4.1 (Change Record) corre igual que en modo interactivo: si `awm sensors
 ### Step 1: Verify Tests
 
 **Before presenting options, verify tests pass:**
+
+The full suite runs once per candidate. Reuse the result of QA or CI for this commit (or for one that only
+documentation, phase marks or records follow); run it only when no such result exists.
 
 ```bash
 # Run project's test suite
@@ -80,7 +83,7 @@ Or ask: "This branch split from main - is that correct?"
 
 ### Step 3: Present Options
 
-**Modo desatendido:** no presentes el menú — ejecuta directamente la Opción 2 (Push and Create PR/MR) del Step 4 (que corre primero el Step 3.5 de detección de host, el Step 4.0 de retiro de artefactos y el Step 4.1 de Change Record) y continúa con el cleanup del Step 5. La Opción 4 (Discard) no existe en este modo. Recordá: si la creación del PR/MR degrada (host desconocido o CLI ausente), el push + instrucciones manuales sigue siendo un cierre válido de la Opción 2 — no un fallo que deba escalarse.
+**Modo desatendido:** no presentes el menú — ejecuta directamente la Opción 2 (Push and Create PR/MR) del Step 4 (que corre primero el Step 3.5 de detección de host, el Step 4.1 de Change Record) y continúa con el cleanup del Step 5. La Opción 4 (Discard) no existe en este modo. Recordá: si la creación del PR/MR degrada (host desconocido o CLI ausente), el push + instrucciones manuales sigue siendo un cierre válido de la Opción 2 — no un fallo que deba escalarse.
 
 **Modo interactivo:** present exactly these 4 options:
 
@@ -116,52 +119,13 @@ esac
 
 ### Step 4: Execute Choice
 
-#### Step 4.0: Retire design artifacts (Options 1 & 2 only)
-
-**Runs only on the integration paths (Option 1 Merge, Option 2 PR/MR), before the merge/push below. Skip entirely for Options 3 and 4.**
-
-Reaching this skill means QA already passed — `development-process` gates `finishing` behind the `awm-qa-complete` + `awm-retro-complete` markers, so any screen marked `completed` in a design doc's `## UI Screens` table has already cleared the design-fidelity gate. Its `.stitch/designs/` artifacts (HTML + PNG) were consumed by implementation and QA and are dead weight in the merged history from here on. Stitch keeps the project (`> Stitch Project: projects/<id>` in the design doc) as the durable source of truth.
-
-1. Detect applicability:
-
-```bash
-ls .stitch/designs/ 2>/dev/null || echo "no artifacts — skip retirement"
-```
-
-If `.stitch/designs/` does not exist, or no design doc has a `## UI Screens` table with at least one `Status: completed` row, **skip this step silently** (no prompt).
-
-2. For each `## UI Screens` row with `Status: completed`, take its `<slug>` from the `Artifacts` cell paths and the project ref from the section's `> Stitch Project: projects/<id>` header.
-
-3. **Interactive mode — offer once:**
-
-```
-These design artifacts already served implementation + QA and become dead weight after integrating:
-  .stitch/designs/<slug>.html · .stitch/designs/<slug>.png   (<screen name>)
-Remove them in a cleanup commit first? Stitch keeps the project (projects/<id>) as source of truth. [y/N]
-```
-
-**Unattended mode:** skip the prompt and perform the removal automatically.
-
-4. On confirmation (or in unattended mode), for each `completed` screen:
-
-```bash
-git rm .stitch/designs/<slug>.html .stitch/designs/<slug>.png
-```
-
-Then rewrite that screen's `Artifacts` cell in the design doc from the path list to `retired post-merge · projects/<id>` (leave `Status: completed` and every other column unchanged). Commit the removals and the doc edit together:
-
-```bash
-git add docs/plans/<design-doc>.md
-git commit -m "chore: retire Stitch design artifacts post-QA before integrating"
-```
-
-Only `completed` screens are retired — `pending`/in-progress screens keep their artifacts. Never remove `design-system/` tokens or `.stitch/verification/` evidence.
-
-Then continue with Step 4.1 (Change Record).
+**Design artifacts.** `post-implementation-qa` retires authorized `.stitch/designs/` pairs before the
+candidate is frozen. Never delete them here: a later deletion diverges from what was verified. Pairs still
+present were not authorized; keep them.
 
 #### Step 4.1: Change Record (Options 1 & 2 only)
 
-**Runs only on the integration paths (Option 1 Merge, Option 2 PR/MR), after Step 4.0 and before the merge/push below. Skip entirely for Options 3 and 4.** It runs after Step 4.0 because the retirement commit changes files: a record verified before that commit fails validation with `code-changed-after-verification`.
+**Runs only on the integration paths (Option 1 Merge, Option 2 PR/MR), before the merge/push below. Skip entirely for Options 3 and 4.**
 
 Every integrated change leaves one Change Record (`awm.change-record/v1`) at `docs/changes/<YYYY-MM-DD>-<slug>.md`: a short, structured answer to what the change did, what was verified and what a human still has to validate, readable without the code. The CLI derives the deterministic fields (`type`, `scope`, `semver`, `breaking`, `modules`, `verification`) from git and from the sensor-run receipt; you write only the narrative.
 
@@ -203,7 +167,7 @@ Then continue with the chosen option's merge/push below.
 
 #### Option 1: Merge Locally
 
-**First, run Step 4.0 (retire design artifacts), then Step 4.1 (Change Record).**
+**First, run Step 4.1 (Change Record).**
 
 ```bash
 # Switch to base branch
@@ -227,7 +191,7 @@ Then: Cleanup worktree (Step 5)
 
 #### Option 2: Push and Create PR/MR
 
-**First, run Step 4.0 (retire design artifacts), then Step 4.1 (Change Record).**
+**First, run Step 4.1 (Change Record).**
 
 The push always happens first and never depends on `gh`/`glab`. What differs by `$HOST` (from Step 3.5) is only how — or whether — a PR/MR gets opened after.
 
@@ -326,12 +290,12 @@ git worktree remove <worktree-path>
 
 ## Quick Reference
 
-| Option | Merge | Push | Keep Worktree | Cleanup Branch | Retire artifacts | Change Record |
-|--------|-------|------|---------------|----------------|------------------|---------------|
-| 1. Merge locally | ✓ | - | - | ✓ | ✓ (if any) | ✓ |
-| 2. Create PR/MR | - | ✓ | ✓ | - | ✓ (if any) | ✓ |
-| 3. Keep as-is | - | - | ✓ | - | - | - |
-| 4. Discard | - | - | - | ✓ (force) | - | - |
+| Option | Merge | Push | Keep Worktree | Cleanup Branch | Change Record |
+|--------|-------|------|---------------|----------------|---------------|
+| 1. Merge locally | ✓ | - | - | ✓ | ✓ |
+| 2. Create PR/MR | - | ✓ | ✓ | - | ✓ |
+| 3. Keep as-is | - | - | ✓ | - | - |
+| 4. Discard | - | - | - | ✓ (force) | - |
 
 ## Common Mistakes
 
@@ -351,9 +315,9 @@ git worktree remove <worktree-path>
 - **Problem:** Accidentally delete work
 - **Fix:** Require typed "discard" confirmation
 
-**Retiring artifacts on keep/discard**
-- **Problem:** Removing `.stitch/designs/` on Option 3 or 4 deletes design refs when the work isn't being integrated
-- **Fix:** Step 4.0 runs only on Options 1 & 2, and only for `completed` screens
+**Retiring design artifacts here**
+- **Problem:** A deletion after QA changes the verified candidate
+- **Fix:** Retirement belongs to `post-implementation-qa`; keep what is still present
 
 **Treating a degraded PR/MR as a failure**
 - **Problem:** `$HOST=unknown` (no `gh`/`glab`, or unrecognized remote) is mistaken for an error and the skill blocks, escalates, or refuses to finish
@@ -378,7 +342,7 @@ git worktree remove <worktree-path>
 - Merge without verifying tests on result
 - Delete work without confirmation
 - Force-push without explicit request
-- Retire design artifacts on Option 3/4, or for non-`completed` screens
+- Delete `.stitch/designs/` artifacts in this phase
 - Treat a degraded PR/MR (no `gh`/`glab`, or unrecognized host) as a blocking failure
 - Finish Option 2 without stating whether a PR/MR was actually created
 - Merge or push after `awm change validate --strict` failed
@@ -389,9 +353,8 @@ git worktree remove <worktree-path>
 - Present exactly 4 options (modo desatendido exceptuado: ver sección "Modo desatendido")
 - Get typed confirmation for Option 4
 - Clean up worktree for Options 1 & 4 only
-- Retire `completed`-screen `.stitch/designs/` artifacts before integrating (Options 1 & 2, via Step 4.0)
 - Detect the git host (Step 3.5) before any Option 2 git-host operation
-- Run Step 4.1 (Change Record) after Step 4.0 and before the merge/push of Options 1 & 2
+- Run Step 4.1 (Change Record) before the merge/push of Options 1 & 2
 
 ## Integration
 

@@ -116,7 +116,6 @@ test('section() keeps fenced headings inside the section', () => {
 });
 
 const STEP_41 = '#### Step 4.1: Change Record (Options 1 & 2 only)';
-const STEP_40 = '#### Step 4.0: Retire design artifacts (Options 1 & 2 only)';
 const OPTION_1 = '#### Option 1: Merge Locally';
 const OPTION_2 = '#### Option 2: Push and Create PR/MR';
 const RECORD_LEAD = "**Before step 1, read the plan's `**Change Record:**` header.**";
@@ -188,7 +187,7 @@ function assertRecordSequence(text) {
   assert.ok(step.includes('it recomputes only the derived fields and keeps the narrative'), '--refresh must keep the narrative');
   assert.ok(step.includes('(the CLI rejects `--plan` and `--issue` together with `--refresh`)'), 'the skill must say why --refresh takes no plan or issue');
   assert.ok(step.includes('**Commit the record** on its own: `git add docs/changes/<file>`'), 'the record commit must stage only the record');
-  assert.ok(step.includes('after Step 4.0 and before the merge/push below. Skip entirely for Options 3 and 4.'), 'Step 4.1 must be skipped for Options 3 and 4');
+  assert.ok(step.includes('before the merge/push below. Skip entirely for Options 3 and 4.'), 'Step 4.1 must be skipped for Options 3 and 4');
   assert.ok(step.includes('once you check that it matches `^[a-z0-9]+(-[a-z0-9]+)*$` and has at most 64 characters'), 'the header slug must be checked against the slug rule');
   assert.ok(step.includes('stop and report the malformed header'), 'a malformed header slug must stop');
   assert.ok(step.includes('with a conventional-commit subject (`type(scope): subject`)'), 'step 1 must require a conventional-commit subject');
@@ -232,13 +231,15 @@ function assertRecordSequence(text) {
 
 function assertRecordRunsBeforeIntegration(text) {
   const at = heading => text.indexOf(`\n${heading}\n`);
-  const [i40, i41, iOpt1] = [STEP_40, STEP_41, OPTION_1].map(at);
-  for (const [heading, i] of [[STEP_40, i40], [STEP_41, i41], [OPTION_1, iOpt1]]) {
+  const [i41, iOpt1] = [STEP_41, OPTION_1].map(at);
+  for (const [heading, i] of [[STEP_41, i41], [OPTION_1, iOpt1]]) {
     assert.ok(i >= 0, `missing heading ${heading}`);
   }
-  assert.ok(i40 < i41 && i41 < iOpt1, 'Step 4.1 must sit after Step 4.0 and before Option 1');
+  assert.ok(i41 < iOpt1, 'Step 4.1 must sit before Option 1');
+  // Retirement happens in QA, before the candidate is frozen: a deletion here would diverge from it.
+  assert.doesNotMatch(text, /Step 4\.0|retire post-QA|git rm[^\n]*\.stitch|rm [^\n]*\.stitch\/designs/i, 'finishing must not retire design artifacts');
   for (const option of [OPTION_1, OPTION_2]) {
-    assert.match(section(text, option), /run Step 4\.0 \(retire design artifacts\), then Step 4\.1 \(Change Record\)/, `${option} must run the Change Record step before integrating`);
+    assert.match(section(text, option), /\*\*First, run Step 4\.1 \(Change Record\)\.\*\*/, `${option} must run the Change Record step before integrating`);
   }
   assert.ok(section(text, OPTION_1).includes('git merge --no-ff <feature-branch>'), 'Option 1 must merge with a merge commit');
 }
@@ -252,7 +253,7 @@ function assertRedFlagsGuardRecord(text) {
   const flags = section(text, '## Red Flags');
   assert.ok(flags.includes('- Merge or push after `awm change validate --strict` failed'), 'Red Flags must forbid integrating after a failed strict validation');
   assert.ok(flags.includes('- Invent a Change Record or edit its derived fields by hand'), 'Red Flags must forbid inventing a record or hand-editing derived fields');
-  assert.ok(flags.includes('- Run Step 4.1 (Change Record) after Step 4.0 and before the merge/push of Options 1 & 2'), 'Red Flags must always run Step 4.1 before integrating');
+  assert.ok(flags.includes('- Run Step 4.1 (Change Record) before the merge/push of Options 1 & 2'), 'Red Flags must always run Step 4.1 before integrating');
 }
 
 function assertUnattendedKeepsRecordGate(text) {
@@ -350,7 +351,7 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails(' (the CLI rejects `--plan` and `--issue` together with `--refresh`)', '', /why --refresh takes no plan or issue/);
   fails('`git add docs/changes/<file>`, then', '`git add -A`, then', /stage only the record/);
   fails('→ step 4, then commit the fix;', '→ step 4;', /committed before revalidating/);
-  fails('after Step 4.0 and before the merge/push below. Skip entirely for Options 3 and 4.', 'after Step 4.0 and before the merge/push below.', /skipped for Options 3 and 4/);
+  fails('before the merge/push below. Skip entirely for Options 3 and 4.', 'before the merge/push below.', /skipped for Options 3 and 4/);
   fails('once you check that it matches `^[a-z0-9]+(-[a-z0-9]+)*$` and has at most 64 characters', 'once you read it', /checked against the slug rule/);
   fails('stop and report the malformed header', 'use it anyway', /malformed header slug must stop/);
   fails('with a conventional-commit subject (`type(scope): subject`)', 'with any subject', /require a conventional-commit subject/);
@@ -387,20 +388,20 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   assertRedFlagsGuardRecord(text);
   assert.throws(() => assertRedFlagsGuardRecord(mutated(text, '- Merge or push after `awm change validate --strict` failed\n', '')), /integrating after a failed strict validation/);
   assert.throws(() => assertRedFlagsGuardRecord(mutated(text, '- Invent a Change Record or edit its derived fields by hand\n', '')), /inventing a record or hand-editing/);
-  assert.throws(() => assertRedFlagsGuardRecord(mutated(text, '- Run Step 4.1 (Change Record) after Step 4.0 and before the merge/push of Options 1 & 2\n', '')), /always run Step 4\.1 before integrating/);
+  assert.throws(() => assertRedFlagsGuardRecord(mutated(text, '- Run Step 4.1 (Change Record) before the merge/push of Options 1 & 2\n', '')), /always run Step 4\.1 before integrating/);
   assert.throws(() => assertCommonMistakesQualifyRefresh(mutated(text, '`record-exists` for a record this branch added (refresh; a slug owned by an earlier change stops as a collision)', '`record-exists` (refresh)')), /limit the record-exists exception/);
 });
 
-test('R7.2: Options 1 and 2 run the record after Step 4.0 and before integrating, in both modes', () => {
+test('R7.2: Options 1 and 2 run the record before integrating, in both modes, and never retire artifacts', () => {
   const text = read(FINISHING);                               // verifies R7.2
   assertRecordRunsBeforeIntegration(text);
   assertUnattendedKeepsRecordGate(text);
   const integration = (from, to, expected) => assert.throws(() => assertRecordRunsBeforeIntegration(mutated(text, from, to)), expected);
-  integration(STEP_40, '#### Step 4.0: Retire artifacts', /missing heading #### Step 4\.0/);
-  integration('Then continue with Step 4.1 (Change Record).\n', `Then continue with Step 4.1 (Change Record).\n${OPTION_1}\n`, /after Step 4\.0 and before Option 1/);
-  integration('run Step 4.0 (retire design artifacts), then Step 4.1 (Change Record)', 'run Step 4.0 (retire design artifacts)', /Option 1: Merge Locally must run the Change Record step/);
+  integration(STEP_41, `#### Step 4.0: Retire artifacts\n\ngit rm .stitch/designs/a.png\n\n${STEP_41}`, /must not retire design artifacts/);
+  integration(`${STEP_41}\n`, `${OPTION_1}\n\n${STEP_41}\n`, /must sit before Option 1/);
+  integration(`${OPTION_1}\n\n**First, run Step 4.1 (Change Record).**`, OPTION_1, /Option 1: Merge Locally must run the Change Record step/);
   integration('git merge --no-ff <feature-branch>', 'git merge <feature-branch>', /merge with a merge commit/);
-  integration(`${OPTION_2}\n\n**First, run Step 4.0 (retire design artifacts), then Step 4.1 (Change Record).**`, `${OPTION_2}\n\n**First, run Step 4.0 (retire design artifacts).**`, /Option 2: Push and Create PR\/MR must run the Change Record step/);
+  integration(`${OPTION_2}\n\n**First, run Step 4.1 (Change Record).**`, OPTION_2, /Option 2: Push and Create PR\/MR must run the Change Record step/);
   const unattended = (from, to, expected) => assert.throws(() => assertUnattendedKeepsRecordGate(mutated(text, from, to)), expected);
   unattended('y el Step 4.1 (Change Record) automáticamente', 'automáticamente', /must run the Change Record step/);
   unattended('pausa legítima como los tests rojos', 'advertencia', /legitimate pause/);

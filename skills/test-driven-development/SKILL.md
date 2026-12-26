@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-version: "1.0.1"
+version: "1.1.0"
 license: Apache-2.0
 description: Use when implementing any feature or bugfix, before writing implementation code
 ---
@@ -129,6 +129,9 @@ Confirm:
 
 **Test errors?** Fix error, re-run until it fails correctly.
 
+A failure to install, build, import or launch is an environment failure, not a behavioural RED: fix the
+setup and watch the assertion fail for the missing behaviour.
+
 ### GREEN - Minimal Code
 
 Write simplest code to pass the test.
@@ -177,12 +180,15 @@ npm test path/to/test.test.ts
 
 Confirm:
 - Test passes
-- Other tests still pass
+- Other affected tests still pass
 - Output pristine (no errors, warnings)
 
 **Test fails?** Fix code, not test.
 
 **Other tests fail?** Fix now.
+
+"Affected" is not the full suite: that runs once, on the candidate that is sealed or QA'd (CI on the same
+commit counts). A change to code shared between slices brings it forward; say why.
 
 ### REFACTOR - Clean Up
 
@@ -334,7 +340,7 @@ Before marking work complete:
 - [ ] Watched each test fail before implementing
 - [ ] Each test failed for expected reason (feature missing, not typo)
 - [ ] Wrote minimal code to pass each test
-- [ ] All tests pass
+- [ ] Declared and affected tests pass
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only if unavoidable)
 - [ ] Edge cases and errors covered

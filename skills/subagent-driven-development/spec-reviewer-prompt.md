@@ -44,6 +44,22 @@ awm ledger add --phase spec-review --source-skill subagent-driven-development --
 
 Read `references/review-cycle-v1.md`. Emit ledger-entries with actual received fields for every finding or win, or [] when clean; a changed candidate requires your new current verdict.
 
+## Verification scope
+
+Read the evidence; run at most the declared and affected tests. Do not run the full suite by default;
+if you do, say why.
+
+## Native verdict (reserved dispatch only)
+
+WHEN the first line of your prompt is `AWM-DISPATCH/1 <dispatchId>`, end your final message, also through
+Handback, with exactly one line after the format above, carrying that dispatch id:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+`result` is `clean` with no findings, `changes-requested` with the finding IDs (`F1`, `F2` by report order
+when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
+header, keep the format above alone.
+
 ## Evidence Capsule v1
 
 role: specification reviewer

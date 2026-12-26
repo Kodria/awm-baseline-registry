@@ -28,7 +28,10 @@ when authoritative evidence is insufficient.
 
 1. Implement exactly the supplied task.
 2. Write tests, following test-driven-development when declared.
-3. Run relevant tests/build commands and read the output.
+3. Run the slice's declared tests, the affected tests and the build commands they need, and read the
+   output. Do not run the full suite, neither while implementing nor in a correction round: it runs once,
+   on the candidate that is sealed or QA'd. Only a change to code shared between slices brings it forward;
+   then report that cause in `tests:`.
 4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, run
    `awm sensors run --slice` for task/slice DONE. WHEN any selected sensor has `sliceCommand`,
    also pass `--base <slice-start-sha>` using the **controller-injected** SHA from this
@@ -76,6 +79,11 @@ the fields; never compress an escalation.
 ## Review-cycle control
 
 Read `references/review-cycle-v1.md`. The controller reconciles its current candidate and evidence; do not invent reviewer verdict or ledger fields.
+
+## Reserved dispatch
+
+A first line `AWM-DISPATCH/1 <dispatchId>` identifies your reservation. Leave it there and emit no
+`AWM-VERDICT/1` line: you are not a reviewer.
 
 ## Evidence Capsule v1
 

@@ -38,6 +38,23 @@ awm ledger add --phase code-quality-review --source-skill subagent-driven-develo
 
 Read `references/review-cycle-v1.md`. Verify proven current mechanical evidence instead of duplicating it; absent equivalence requires execution. Emit ledger-entries for every finding or win, or [] when clean, and a new verdict after candidate change.
 
+## Integration and repeated cost
+
+Check compatibility and integration with the declared consumers. WHEN more than one slice or caller
+triggers the same per-element query, call or scan, require a measured count (operations for N elements)
+before accepting it. Do not run the full suite by default; if you do, say why.
+
+## Native verdict (reserved dispatch only)
+
+WHEN the first line of your prompt is `AWM-DISPATCH/1 <dispatchId>`, end your final message, also through
+Handback, with exactly one line after the format above, carrying that dispatch id:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+`result` is `clean` with no findings, `changes-requested` with the finding IDs (`F1`, `F2` by report order
+when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
+header, keep the format above alone.
+
 ## Evidence Capsule v1
 
 role: code-quality reviewer

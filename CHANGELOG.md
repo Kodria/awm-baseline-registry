@@ -2,6 +2,27 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## feat(process): proportionate execution, verifiable review and seal (R3) — 2026-12-26
+
+- With any CLI: the full suite runs once, on the candidate that is sealed or QA'd (a CI run of
+  the same commit counts). Implementation and correction rounds run declared and affected tests
+  and `awm sensors run --slice`; a change to shared code brings the suite forward and says why.
+- General review owns integration and performance, with a measured count for repeated
+  per-element cost. An install or launch failure is not a behavioural RED.
+- Authorized `.stitch/designs/` retirement moved from `finishing-a-development-branch` to
+  `post-implementation-qa`, before the candidate is frozen.
+- With a negotiated protocol only: reserved dispatches, `AWM-DISPATCH/1` header, one
+  `AWM-VERDICT/1` line per reviewer and `cycle seal` after QA.
+- A proof now fails when its requirement is not met or regresses (R2 wording fix).
+- CI runs `npm run test:compact-cli` once in `portability`, plus installed review and seal cases
+  against a CLI compiled from a pinned public commit. That is prerelease source evidence, not a
+  published or certified pair; `cli-certification.json` is unchanged.
+- Versions: `subagent-driven-development` 2.8.0, `executing-plans` 2.4.0,
+  `post-implementation-qa` 2.6.0, `finishing-a-development-branch` 2.5.0,
+  `requesting-code-review` 1.3.0, `test-driven-development` 1.1.0,
+  `verification-before-completion` 1.7.0, `development-process` 2.4.0,
+  `writing-plans` 2.6.3. Ships in bundle `dev` 4.17.0.
+
 ## feat(process): verifiable design and proportionate proofs (R2) — 2026-12-26
 
 - New `writing-plans/references/compact-authoring-v1.md`: authoring mark, per-slice

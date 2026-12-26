@@ -1,6 +1,6 @@
 ---
 name: executing-plans
-version: "2.3.1"
+version: "2.4.0"
 license: Apache-2.0
 description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
 ---
@@ -27,6 +27,19 @@ Load the admitted plan, review critically and execute one serial compact slice a
 **Core principle:** Compact serial execution with independent specification and quality reviews.
 
 **Announce at start:** "I'm using the executing-plans skill to implement this plan."
+
+## Quality run (negotiated protocol only)
+
+WHEN `awm help cycle` exits 0 and the run's `open` returned a protocol, read
+`../development-process/references/quality-cycle.md` and `../subagent-driven-development/references/review-cycle-v1.md` (Native verdict
+contract): reserve each dispatch, keep `AWM-DISPATCH/1 <dispatchId>` as the first line of the delegated
+prompt, and read each verdict with the CLI. Otherwise nothing changes.
+
+## Full suite frequency
+
+Follow `../subagent-driven-development/references/review-cycle-v1.md` (Full suite frequency): per slice and per
+correction round only declared tests, affected tests and `awm sensors run --slice`; the full suite once,
+on the candidate that is sealed or QA'd.
 
 ## Compact-slice compatibility
 

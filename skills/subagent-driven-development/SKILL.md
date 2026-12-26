@@ -1,6 +1,6 @@
 ---
 name: subagent-driven-development
-version: "2.7.1"
+version: "2.8.0"
 license: Apache-2.0
 description: Use when executing implementation plans with independent tasks in the current session
 ---
@@ -39,6 +39,19 @@ and never silently drop a role.
 
 For Context Kernel v1, read `../project-context-init/references/context-kernel-v1.md`; it is
 the sole normative contract for retrieval.
+
+## Quality run (negotiated protocol only)
+
+WHEN `awm help cycle` exits 0 and the run's `open` returned a protocol, read
+`../development-process/references/quality-cycle.md` and `references/review-cycle-v1.md` (Native verdict
+contract): reserve each dispatch, keep `AWM-DISPATCH/1 <dispatchId>` as the first line of the delegated
+prompt, and read each verdict with the CLI. Otherwise nothing changes.
+
+## Full suite frequency
+
+Follow `references/review-cycle-v1.md` (Full suite frequency): per slice and per
+correction round only declared tests, affected tests and `awm sensors run --slice`; the full suite once,
+on the candidate that is sealed or QA'd.
 
 ## Compact sliced execution (R4-CS)
 

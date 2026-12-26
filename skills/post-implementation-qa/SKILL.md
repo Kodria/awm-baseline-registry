@@ -1,6 +1,6 @@
 ---
 name: post-implementation-qa
-version: "2.5.1"
+version: "2.6.0"
 license: Apache-2.0
 description: Use after implementation is complete and before finishing the branch — runs two-track QA (Track A fidelity vs. the plan, Track B plan-agnostic quality lenses), drives a fix loop until clean. Also works standalone when a bug is found independently.
 ---
@@ -132,7 +132,12 @@ A quality defect (division by zero → `Infinity`, crash on invalid input) is a 
 
 > **The deterministic gate outranks every lens.** No lens may declare "clean" over a red `awm sensors run`. The panel *adds to* the sensor gate; it never overrides it. On any conflict between a lens's judgment and a sensor/test, the sensor wins — fresh context attenuates self-preference bias but does not neutralize it.
 
-**Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry, after-fix, and completion require no-flag `awm sensors run` with `overall: pass`. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure.
+**Full suite (EJE-07):** run it, or accept the CI run of the same commit, once on the candidate being QA'd;
+repeat only if that candidate changes. Correction rounds run the declared and affected tests and
+`awm sensors run --slice`, never the full suite, except when a fix touches code shared between slices (say
+so). After the last correction, run it once on the final candidate. See `review-cycle-v1.md`.
+
+**Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry and completion require no-flag `awm sensors run` with `overall: pass` on the current candidate. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure.
 
 
 ## Registry-content closure exception (R8)
@@ -158,7 +163,7 @@ digraph qa_process {
     "Next finding (blockers first)" [shape=box];
     "Track A: direct subagent fix" [shape=box];
     "Track B: systematic-debugging → fix" [shape=box];
-    "awm sensors run + verification-before-completion" [shape=box];
+    "Affected tests + awm sensors run --slice" [shape=box];
     "Recurring finding (≥2)?" [shape=diamond];
     "harness-retro" [shape=box];
 
@@ -174,9 +179,9 @@ digraph qa_process {
     "Empty list?" -> "Next finding (blockers first)" [label="no"];
     "Next finding (blockers first)" -> "Track A: direct subagent fix" [label="Track A"];
     "Next finding (blockers first)" -> "Track B: systematic-debugging → fix" [label="Track B"];
-    "Track A: direct subagent fix" -> "awm sensors run + verification-before-completion";
-    "Track B: systematic-debugging → fix" -> "awm sensors run + verification-before-completion";
-    "awm sensors run + verification-before-completion" -> "Recurring finding (≥2)?";
+    "Track A: direct subagent fix" -> "Affected tests + awm sensors run --slice";
+    "Track B: systematic-debugging → fix" -> "Affected tests + awm sensors run --slice";
+    "Affected tests + awm sensors run --slice" -> "Recurring finding (≥2)?";
     "Recurring finding (≥2)?" -> "harness-retro" [label="yes"];
     "harness-retro" -> "Empty list?" [label="rule added"];
     "Recurring finding (≥2)?" -> "Empty list?" [label="no"];
@@ -197,6 +202,8 @@ If no plan exists for the current branch → standalone mode → `systematic-deb
 git diff main...HEAD
 awm sensors run
 ```
+
+Then the full suite for this candidate, unless a run of this same commit (CI included) already covers it.
 
 Also read the spec's `## Requirements` section to collect the requirement IDs — they are Track A's checklist.
 
@@ -269,6 +276,27 @@ Each Track-B finding is tagged with the lens that raised it.
 
 **If the user discards a finding:** record the reason and continue.
 
+**General review.** Compatibility, integration across slices and relevant performance belong to the
+whole-branch general review (`../requesting-code-review/code-reviewer.md`); run it when the execution path
+did not and the branch has more than one slice. A per-element cost repeated by several slices needs a
+measured count before it is resolved.
+
+### Step 5.5: Retire design artifacts before freezing
+
+Only with `.stitch/designs/` and a `## UI Screens` row with `Status: completed`; otherwise skip silently.
+Do it after design fidelity was evaluated and before the final checks and the seal.
+
+1. Get the integration decision (merge or PR/MR; with keep or discard, keep every artifact) and permission:
+   "Retire the .html/.png of these completed screens before integrating? Stitch keeps the project
+   (`projects/<id>`) as source of truth. [y/N]". In `desatendido` mode the delivery is a PR/MR and the
+   permission is the plan's mode: do not ask.
+2. Without permission, keep the pairs. With it, `git rm` only the `<slug>.html` and `<slug>.png` of each
+   authorized `completed` screen, set its `Artifacts` cell to `retired post-merge · projects/<id>` and
+   commit: `chore: retire Stitch design artifacts post-QA before integrating`. `pending` screens,
+   `design-system/` and `.stitch/verification/` stay.
+3. Check that the cleanup diff touches only that, then renew the affected checks and reviews on the new
+   commit before the completion gate.
+
 ### Step 6: Completion gate
 
 Proceed only when ALL:
@@ -284,7 +312,20 @@ Add at the beginning of the plan (first line after the `#` header):
 <!-- awm-qa-complete: YYYY-MM-DD -->
 ```
 
+**Quality run only** (`awm help cycle` exits 0 and `open` returned a protocol, see
+`../development-process/references/quality-cycle.md`): the seal writes the marker, so do not add it by
+hand. Follow its "Review, cleanup and seal".
+
 Report: "QA complete. N findings found and closed. Ready for `post-implementation-docs`."
+
+## Native verdict (reserved dispatch only)
+
+Prompts of this phase whose first line is `AWM-DISPATCH/1 <dispatchId>` end with exactly one line:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+Reserve, read and reconcile it as `review-cycle-v1.md` (Native verdict contract) says. Without a quality run
+nothing changes.
 
 ## Iron Law
 

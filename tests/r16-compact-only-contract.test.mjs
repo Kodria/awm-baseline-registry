@@ -257,6 +257,17 @@ const referenceContract = {
     "Use a new `operationId` for a changed decision. Record only what was decided or seen; a fact nobody",
     "recorded stays unknown. A declaration can add obligations, never remove them.",
   ],
+  '## Review, cleanup and seal': [
+    "For a run that negotiated a protocol and has a plan. Dispatch every delegated role as the Native verdict",
+    "contract in `../../subagent-driven-development/references/review-cycle-v1.md` says, from the starting or the",
+    "bound checkout, without `--cwd`.",
+    "After QA findings are closed and any authorized design cleanup is committed:",
+    "1. Leave the tree clean and run `awm sensors run` on that commit.",
+    "2. Have `fidelity` and `quality-lens` (or `security`) reviews of that commit, by different non-implementers,",
+    "   each reserved with `--phase qa --scope branch`.",
+    "3. `awm cycle seal --run <id> --plan <plan>` and follow its `next` when rejected. It runs no test.",
+    "4. A technical change after the seal returns to execution and QA: `awm cycle reopen --run <id>`.",
+  ],
   '## Planless correction': [
     "For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke",
     "`post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted",
@@ -405,12 +416,12 @@ test('DIS-01: regression oracle — the design contract links ID, original failu
 
 test('PLN-03: false positive — a constant assertion with the right ID and command is rejected in review', () => {
   pinClauses(reviewerPrompt, '## What to Check', [
-    '| Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |',
+    '| Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail when the requirement is not met or regresses, and pass when it is met. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |',
   ]);
   pinClauses(reviewerPrompt, '## Calibration', ['a proof that cannot fail on the defect']);
   // The Self-Review is the step the workflow actually reaches; the prompt above is not dispatched by any skill.
   pinClauses('skills/writing-plans/SKILL.md', '## Self-Review', [
-    '**5. Proof discrimination:** contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Replace a constant or tautological proof even when its ID and command are valid, and a defect proof that does not separate before from after.',
+    '**5. Proof discrimination:** contrast each `Prueba` line with the result its requirement demands: the named case must fail when the requirement is not met or regresses, and pass when it is met. Replace a constant or tautological proof even when its ID and command are valid, and a defect proof that does not separate before from after.',
   ]);
   pinClauses(authoringRef, '# Compact authoring v1', [
     'Whether a proof catches the defect is judged in the `writing-plans` Self-Review, not by the CLI.',

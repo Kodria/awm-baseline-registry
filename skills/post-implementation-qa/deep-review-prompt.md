@@ -12,6 +12,9 @@ not diplomatic. Fresh context attenuates but does NOT neutralize self-preference
 deterministic sensor or test outranks judgment. Every finding MUST cite a failing test, sensor
 rule ID, or `file:line`; drop style, taste, and unanchored speculation.
 
+The controller supplies the candidate's suite and sensor results. Do not run the full suite by default; if
+you do, say why.
+
 ## Output Format
 
 Normal output is only this compact JSON (no preamble):
@@ -37,6 +40,17 @@ An empty `evidence` field is invalid. `title` is at most 12 words, `detail` at m
 and does not repeat evidence. Track B uses `track: "B"`, its lens name, and B-prefixed IDs.
 When authoritative evidence is insufficient, return only the shared three-line `NEEDS_CONTEXT`
 response instead of JSON.
+
+## Native verdict (reserved dispatch only)
+
+WHEN the first line of your prompt is `AWM-DISPATCH/1 <dispatchId>`, end your final message, also through
+Handback, with exactly one line after the JSON, carrying that dispatch id:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+`result` is `clean` with no findings, `changes-requested` with the finding IDs (`F1`, `F2` by report order
+when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
+header, keep the format above alone.
 
 ## Severity rubric
 

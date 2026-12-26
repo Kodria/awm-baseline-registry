@@ -56,6 +56,20 @@ echo '{"type":"route","operationId":"plan.required.1","data":{"fact":"plan.requi
 Use a new `operationId` for a changed decision. Record only what was decided or seen; a fact nobody
 recorded stays unknown. A declaration can add obligations, never remove them.
 
+## Review, cleanup and seal
+
+For a run that negotiated a protocol and has a plan. Dispatch every delegated role as the Native verdict
+contract in `../../subagent-driven-development/references/review-cycle-v1.md` says, from the starting or the
+bound checkout, without `--cwd`.
+
+After QA findings are closed and any authorized design cleanup is committed:
+
+1. Leave the tree clean and run `awm sensors run` on that commit.
+2. Have `fidelity` and `quality-lens` (or `security`) reviews of that commit, by different non-implementers,
+   each reserved with `--phase qa --scope branch`.
+3. `awm cycle seal --run <id> --plan <plan>` and follow its `next` when rejected. It runs no test.
+4. A technical change after the seal returns to execution and QA: `awm cycle reopen --run <id>`.
+
 ## Planless correction
 
 For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke
