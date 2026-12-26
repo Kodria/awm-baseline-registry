@@ -575,7 +575,7 @@ test('mandatory sensors keep blocking: no receipt, a failing sensor and an inval
 });
 
 test('the round gate launches no unscoped suite, whether the test sensor is fast or not', { skip: pending, timeout: 600_000 }, () => {
-  assert.match(readFileSync(path.join(root, DISPATCH_REF), 'utf8'), /when an unscoped test sensor is itself `fast`, do not run either command/);
+  assert.match(readFileSync(path.join(root, DISPATCH_REF), 'utf8'), /when both selectors would launch a full suite, do not run either command/);
   const cli = sourceCli();
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'awm-round-')));
   try {
@@ -592,14 +592,17 @@ test('the round gate launches no unscoped suite, whether the test sensor is fast
       const result = spawnSync(process.execPath, [cli, 'sensors', 'run', ...flags], { cwd: project, env, encoding: 'utf8', timeout: 60_000 });
       assert.equal(JSON.parse(result.stdout).overall, 'pass', result.stdout + result.stderr);
     };
-    for (const [name, extra] of [['slow', { fast: false }], ['fast', { fast: true }], ['scoped', { fast: true, closureOnly: true }]]) {
+    for (const [name, extra] of [['slow', { fast: false }], ['mixed', { fast: false }], ['fast', { fast: true }], ['scoped', { fast: true, closureOnly: true }]]) {
       const project = path.join(sandbox, name);
       mkdirSync(path.join(project, '.awm'), { recursive: true });
       const declared = { test: sensor('T', extra), lint: sensor('L', { fast: true }) };
+      // --slice selects the slow suite and --fast selects the other suite despite closureOnly.
+      if (name === 'mixed') declared.integration = sensor('I', { fast: true, closureOnly: true });
       writeFileSync(path.join(project, '.awm', 'sensors.json'), JSON.stringify({ schemaVersion: 3, mode: 'project-sensors', sensors: declared }));
       execFileSync('git', ['init', '-q'], { cwd: project, env });
       // The rule of review-cycle-v1: by what each command would really select.
-      const gate = extra.closureOnly ? sensors('--slice') : extra.fast ? cwd => {
+      const suites = [declared.test, declared.integration].filter(Boolean);
+      const gate = suites.every(item => item.closureOnly) ? sensors('--slice') : suites.some(item => item.fast) ? cwd => {
         const { command } = declared.lint;
         assert.equal(spawnSync(process.execPath, command.args, { cwd, env }).status, 0);
       } : sensors('--fast');
@@ -607,7 +610,11 @@ test('the round gate launches no unscoped suite, whether the test sensor is fast
       if (name === 'fast') {
         for (const flag of ['--fast', '--slice']) assert.equal(launched(project, sensors(flag)), 'LT', `${flag} would run the whole suite`);
       }
-      assert.equal(launched(project, sensors()), 'LT', `${name}: closure still runs everything`);
+      if (name === 'mixed') {
+        assert.equal(launched(project, sensors('--fast')), 'IL');
+        assert.equal(launched(project, sensors('--slice')), 'LT');
+      }
+      assert.equal(launched(project, sensors()), name === 'mixed' ? 'ILT' : 'LT', `${name}: closure still runs everything`);
     }
   } finally {
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });

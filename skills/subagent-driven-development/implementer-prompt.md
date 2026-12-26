@@ -32,10 +32,10 @@ when authoritative evidence is insufficient.
    output. Do not run the full suite, neither while implementing nor in a correction round: it runs once,
    on the candidate that is sealed or QA'd. Only a change to code shared between slices brings it forward;
    then report that cause in `tests:`.
-4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, each round and task/slice DONE use one sensor command:
+4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, use the applicable round checks for task/slice DONE:
    `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`
    (a `sliceCommand` alone does not scope it).
-   Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate.
+   Exception: when both selectors would launch a full suite, do not run either command. Run the declared and affected tests and the commands of the remaining non-suite `fast` sensors directly, and those passing are the gate.
    With `--slice`, WHEN any selected sensor has `sliceCommand`,
    also pass `--base <slice-start-sha>` using the **controller-injected** SHA from this
    dispatch (CLI ≥ 9.23.0) — never invent `HEAD~1`, `origin/main`, or a re-captured `HEAD`
