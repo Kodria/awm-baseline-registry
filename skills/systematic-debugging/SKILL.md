@@ -260,7 +260,7 @@ You MUST complete each phase before proceeding to the next.
    - Test passes now?
    - No other affected tests broken?
    - Issue actually resolved?
-   - With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
+   - With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
 
 4. **If Fix Doesn't Work**
    - STOP

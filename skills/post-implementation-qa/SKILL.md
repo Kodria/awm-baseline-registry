@@ -135,7 +135,7 @@ A quality defect (division by zero → `Infinity`, crash on invalid input) is a 
 **Full suite (EJE-07):** run it, or accept the CI run of the same commit, once on the candidate being QA'd;
 repeat only if that candidate changes. Correction rounds run the declared and affected tests plus
 `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`,
-never the full suite, except when a fix touches code shared between slices (say so). After the last correction, run it once on the final candidate. See `review-cycle-v1.md`.
+never the full suite, except when a fix touches code shared between slices (say so). After the last correction, run it once on the final candidate. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency. See `review-cycle-v1.md`.
 
 **Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry and completion require no-flag `awm sensors run` with `overall: pass` on the current candidate. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure.
 

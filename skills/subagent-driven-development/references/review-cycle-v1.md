@@ -37,6 +37,7 @@ Applies with every CLI version, unconditionally; the CLI does not enforce it.
 - Trade-off: security, depcheck and the whole suite wait for the full no-flag `awm sensors run` on the candidate, still mandatory before anything closes. Neither `--slice` nor `--fast` is closure evidence.
 - Run the full suite once, on the candidate that will be sealed or QA'd. Repeat it only if that candidate changes.
 - With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
+- A passing no-flag `awm sensors run` on the candidate commit counts as the full suite when its test sensor runs the whole suite (unscoped, no slice scoping applied), so the suite is not run twice; if there is no such sensor, run the suite.
 - A change to code shared between slices brings the full suite forward; the report names that cause.
 - A full-suite run by CI on the same commit counts: do not require a local repeat.
 - Reviewers do not run the full suite by default; one that does says why.

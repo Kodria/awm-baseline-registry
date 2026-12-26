@@ -47,7 +47,7 @@ Dispatch a `code-reviewer` subagent with the active platform's native subagent-d
 - Fix Critical issues immediately
 - Fix Important issues before proceeding
 - Note Minor issues for later
-- Verify corrections with the declared and affected tests; the full suite waits for the candidate that is QA'd (`../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency). With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
+- Verify corrections with the declared and affected tests; the full suite waits for the candidate that is QA'd (`../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency). With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
 - Push back if reviewer is wrong (with reasoning)
 - Treat the verdict as advisory, not authoritative: the reviewer runs in the same model that built the code, so fresh context attenuates but does not neutralize self-preference bias. On any conflict between the reviewer's judgment and a deterministic sensor/test (`awm sensors run`), the sensor/test wins.
 
