@@ -1,6 +1,6 @@
 ---
 name: post-implementation-docs
-version: "2.3.0"
+version: "2.4.0"
 license: Apache-2.0
 description: Use after post-implementation-qa closes and before harness-retro — updates the user-facing documentation that this cycle's changes made stale, verifying every claim against the real binary rather than against prose. Writes the awm-docs-complete marker.
 ---
@@ -18,6 +18,10 @@ For a routed documentation obligation, read
 `../subagent-driven-development/references/model-routing-v1.md`. The current
 controller supplies a registered full selection and distinct role receipt; do
 not fabricate a child dispatch, model choice, or routing savings claim.
+
+## Quality run
+
+WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal: it replaces how Step 4 writes, and Steps 6 and 7.
 
 **Announce at start:** "I'm using the post-implementation-docs skill to bring the user-facing documentation in line with what this cycle shipped."
 
@@ -85,7 +89,7 @@ Para cada afirmación que vayas a escribir:
 
 - **Un comando, sus flags, sus keywords** → leé la fuente del comando en el repo del CLI que documentás (en `agentic-workflow`, típicamente `cli/src/commands/<cmd>.ts`) y corré el comando.
 - **Output de ejemplo** → pegá el output real, nunca uno plausible.
-- **Una secuencia de pasos** → ejecutala literalmente, en orden, en un entorno limpio. Es el patrón `runbook-as-script`: el doc se escribe como hipótesis y se corre como test; las divergencias se corrigen en el doc.
+- **Una secuencia de pasos** → ejecutala literalmente, en orden, en un entorno limpio (nunca la suite de tests ni los sensores del proyecto: ver Step 5). Es el patrón `runbook-as-script`: el doc se escribe como hipótesis y se corre como test; las divergencias se corrigen en el doc.
 
 **Al auto-verificar el CLI de AWM durante su propio desarrollo**, `awm` del PATH puede ser una instalación global publicada, desconectada del working tree. Usá `npm run build && node dist/src/index.js <comando>` desde `cli/`.
 
@@ -99,13 +103,11 @@ Editá la documentación afectada. Reglas:
 - **Un cambio de comportamiento sin doc que lo describa** puede necesitar sección nueva, o puede no necesitar nada. No inventes documentación para justificar la fase.
 - **No toques `AGENTS.md`, `CONSTITUTION.md` ni `CLAUDE.md`.** Esos son contexto de agente y los cura `harness-retro`, que corre después. Esta fase es documentación **de usuario final**.
 
-### Step 5: Verificar de nuevo
+### Step 5: Revisar sin volver a ejecutar
 
-```bash
-awm sensors run
-```
+Después de QA esta fase no corre sensores ni tests. La evidencia es la última corrida completa de QA sobre este mismo binario (RF-5.4: full gate sin `--slice`, sus passes en caché cuentan): citala, no la repitas. Releé el diff de documentación contra la salida que observaste en el Step 3.
 
-Correr desde la raíz del repo **sin** `--slice` / `--fast` / `--slow` (RF-5.4 full gate). `overall: pass` o no cerrás. El CLI puede reutilizar passes en caché cuando los digests coinciden (p. ej. ediciones solo de docs). Si el repo tiene link-checking o lint de markdown, corrélo también.
+IF lo que falta es un cambio técnico (código, configuración, test o asset), THEN detente y devolvé el trabajo a ejecución y QA: esta fase no lo arregla ni lo verifica.
 
 ### Step 6: Commit
 

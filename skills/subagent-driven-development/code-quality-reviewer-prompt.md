@@ -10,10 +10,14 @@ declared file structure, newly introduced file growth, and **Systemic patterns**
 more changed files. A systemic pattern names one example and recommends `harness-retro`.
 
 When `.awm/sensors.json` exists and you are reviewing a task/slice implementer, run
-`awm sensors run --slice` (add `--base <slice-start-sha>` with the **controller-injected**
-SHA when sensors declare `sliceCommand`; CLI ≥ 9.23.0 — never invent a base) and require
-`overall: pass`; new findings block approval. For QA/docs/finish closure surfaces, require a
-no-flag full `awm sensors run` instead. Deterministic sensors/tests outrank judgment.
+`awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast` (add `--base <slice-start-sha>` with the **controller-injected**
+SHA when `--slice` runs a `sliceCommand`; CLI ≥ 9.23.0 — never invent a base) and require
+`overall: pass`; new findings block approval.
+Exception: when both selectors would launch a full suite, do not run either command. Run the declared and affected tests and the commands of the remaining non-suite `fast` sensors directly, and those passing are the gate.
+A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).
+Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
+ For QA closure surfaces, require a
+no-flag full `awm sensors run` instead; after QA nothing runs except the single receipt run finishing may need. Deterministic sensors/tests outrank judgment.
 
 **Code reviewer returns (Report Contract):**
 
@@ -37,6 +41,23 @@ awm ledger add --phase code-quality-review --source-skill subagent-driven-develo
 ## Review-cycle control
 
 Read `references/review-cycle-v1.md`. Verify proven current mechanical evidence instead of duplicating it; absent equivalence requires execution. Emit ledger-entries for every finding or win, or [] when clean, and a new verdict after candidate change.
+
+## Integration and repeated cost
+
+Check compatibility and integration with the declared consumers. WHEN more than one slice or caller
+triggers the same per-element query, call or scan, require a measured count (operations for N elements)
+before accepting it. Do not run the full suite by default; if you do, say why.
+
+## Native verdict (reserved dispatch only)
+
+WHEN the first line of your prompt is `AWM-DISPATCH/1 <dispatchId>`, end your final message, also through
+Handback, with exactly one line after the format above, carrying that dispatch id:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+`result` is `clean` with no findings, `changes-requested` with the finding IDs (`F1`, `F2` by report order
+when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
+header, keep the format above alone.
 
 ## Evidence Capsule v1
 

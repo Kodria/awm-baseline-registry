@@ -1,6 +1,6 @@
 ---
 name: executing-plans
-version: "2.3.1"
+version: "2.4.2"
 license: Apache-2.0
 description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
 ---
@@ -28,6 +28,19 @@ Load the admitted plan, review critically and execute one serial compact slice a
 
 **Announce at start:** "I'm using the executing-plans skill to implement this plan."
 
+## Quality run (negotiated protocol only)
+
+WHEN `awm help cycle` exits 0 and the run's `open` returned a protocol, read
+`../development-process/references/quality-cycle.md` and `../subagent-driven-development/references/review-cycle-v1.md` (Native verdict
+contract): reserve each dispatch, keep `AWM-DISPATCH/1 <dispatchId>` as the first line of the delegated
+prompt, and read each verdict with the CLI. Otherwise nothing changes.
+
+## Full suite frequency
+
+Follow `../subagent-driven-development/references/review-cycle-v1.md` (Full suite frequency): per slice and per
+correction round only declared tests, affected tests and the round gate sensor command (`--slice` when
+every test sensor is scoped, otherwise `--fast`, and neither when both selectors would launch a full suite); the full suite once, on the candidate that is sealed or QA'd.
+
 ## Compact-slice compatibility
 
 Only admitted compact execution is supported: for each compact slice obtain spec and quality review; select one complete dependency-ready slice,
@@ -52,7 +65,7 @@ For each task:
 2. **Capture `slice-start-sha` once** with `git rev-parse HEAD` before the first edit of this slice. Reuse that SHA for every `--base` on this slice (including fix/re-review rounds); do not re-capture after commits, and do not substitute `HEAD~1` or `origin/main`.
 3. Follow each step exactly (plan has bite-sized steps)
 4. Run verifications as specified
-5. **Run sensors before marking complete.** If the repo has `.awm/sensors.json`, run `awm sensors run --slice` (RF-5.1; skips bare `closureOnly` sensors such as mutation when they lack `sliceCommand`). WHEN any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` with the SHA captured in step 2 (CLI ≥ 9.23.0); bare `--slice` without `--base` remains valid when no `sliceCommand` will execute. Continue only when `overall: pass`; `fail`, `not_certified`, and `skipped` are all non-pass verdicts. On any non-pass, invoke `systematic-debugging`, stop task progression, and do not mark the checkbox or commit as complete or advance toward review, QA, retro, or PR. Do not use `--fast`/`--slow`/no-flag full run as the slice DONE gate (RF-5.6). <!-- AWM-INTEGRATION: executing-plans-sensor-gate -->
+5. **Run sensors before marking complete.** If the repo has `.awm/sensors.json`, run `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast` (RF-5.1; `--slice` skips bare `closureOnly` sensors such as mutation when they lack `sliceCommand`). WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` with the SHA captured in step 2 (CLI ≥ 9.23.0); bare `--slice` without `--base` remains valid when no `sliceCommand` will execute. Exception: when both selectors would launch a full suite, do not run either command. Run the declared and affected tests and the commands of the remaining non-suite `fast` sensors directly, and those passing are the gate. A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close). Continue only when `overall: pass`; `fail`, `not_certified`, and `skipped` are all non-pass verdicts. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate. On any non-pass, invoke `systematic-debugging`, stop task progression, and do not mark the checkbox or commit as complete or advance toward review, QA, retro, or PR. Do not use `--slow` or a no-flag full run as the slice DONE gate, and never present `--slice` or `--fast` as closure evidence (RF-5.6). <!-- AWM-INTEGRATION: executing-plans-sensor-gate -->
 6. Mark as completed
 
 ## Review-cycle control

@@ -160,3 +160,12 @@ test('RF-6.1: QA/docs/finish keep full gate; cached allowed; no --slice/--no-cac
   const finish = read('skills/finishing-a-development-branch/SKILL.md');
   assert.match(finish, /full gate[\s\S]{0,80}?--slice/i, 'finish forbids --slice as closure');
 });
+
+test('causal red (EJE-03): an install or launch failure is not behavioural RED', () => {
+  const clauses = ['A failure to install, build, import or launch is an environment failure, not a behavioural RED',
+    'watch the assertion fail for the missing behaviour.'];
+  const scoped = sectionAfterHeading(read('skills/test-driven-development/SKILL.md'), '### Verify RED - Watch It Fail').replace(/\s+/g, ' ');
+  const check = text => { for (const clause of clauses) assert.ok(text.includes(clause), clause); };
+  check(scoped);
+  for (const clause of clauses) assert.throws(() => check(scoped.replace(clause, '')), assert.AssertionError, clause);
+});

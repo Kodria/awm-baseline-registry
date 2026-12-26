@@ -2,6 +2,124 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## fix(process): declared limit inside every QA requirement — 2026-12-26
+
+- QA's full gate, completion gate and Iron Law name the declared limit as a third alternative.
+- Direct round-gate commands are compared with `slice-start-sha` to tell new findings apart.
+- The sensor declaration is the owner's; the agent never adds or changes it to pass a gate.
+
+Versions: post-implementation-qa 2.6.3, subagent-driven-development 2.8.4,
+verification-before-completion 1.9.2. Bundle `dev` stays 4.17.0.
+
+## fix(process): audit of the quality flow — 2026-12-26
+
+- Quality run: each QA panel name maps to a CLI role and lens (Reservation names in
+  `deep-review-prompt.md`); the dispatch argv is typed in `review-cycle-v1.md`, with the same `--lens`
+  on reservation and capsule, `--round` on each review and no `--implementer` on the implementation.
+  Parallel lenses no longer replace each other's verdict.
+- The quality plan's Stitch source points at QA, its R3 map lists EJE-07, and CI validates the real file.
+- Round gate chosen by what each command selects: with an unscoped test sensor marked `fast`, neither
+  `--fast` nor `--slice` runs. QA's full run of an unchanged commit also serves the seal.
+- A committed `opt-out` / `native-gate` declaration is a limited close, never a pass, not a stop.
+
+Versions: development-process 2.5.1, executing-plans 2.4.2, post-implementation-qa 2.6.2,
+setup-sensors 1.5.2, subagent-driven-development 2.8.3, verification-before-completion 1.9.1.
+Bundle `dev` stays 4.17.0.
+
+## fix(process): one full verification for delivered work, sensors at admission once — 2026-12-26
+
+- Work with no plan or QA ahead (debugging fix, ad-hoc TDD change, parallel or review fixes): the
+  delivered commit is the candidate and takes one full-suite run (CI on that commit counts) and one
+  no-flag `awm sensors run` (only where the repo declares sensors) before it is claimed done or a PR
+  opens. A planned fix keeps its mandatory QA, docs, retro and finishing. A passing no-flag run whose
+  test sensor runs the whole suite counts as that suite (`review-cycle-v1.md`, Full suite frequency),
+  so it is not run twice.
+- `plan admit --verify-sensors` stays on every admission until one with it has returned `admitted`
+  for the execution; only then is it omitted, and that admission launches nothing. Checked on published
+  9.24.3 with an unattended `proveedor-nativo` plan and no journal: admitted at dispatch and resume
+  without the flag, zero test processes (one per admission with it).
+- After QA only finishing's receipt run is allowed, and it is named where a full run was still called
+  the docs/finish gate. A failed local-base check merges the base into the feature branch and returns
+  to QA; `git reset --keep ORIG_HEAD` only undoes a merge actually made.
+- Design retirement keeps any file the plan lists as a manifest source.
+
+Versions: dispatching-parallel-agents 1.2.0, finishing-a-development-branch 2.6.1,
+post-implementation-qa 2.6.1, receiving-code-review 1.2.0, requesting-code-review 1.4.0,
+setup-sensors 1.5.1, subagent-driven-development 2.8.2, systematic-debugging 1.4.0,
+test-driven-development 1.2.0, verification-before-completion 1.9.0, writing-plans 2.8.0.
+Bundle `dev` stays 4.17.0.
+
+## feat(process): no verification after QA in docs, retro and finishing (R4) — 2026-12-26
+
+- After QA, `post-implementation-docs`, `harness-retro` and `finishing-a-development-branch` run no
+  sensor and no test: they cite QA's last full run; admission in those transitions drops
+  `--verify-sensors` (typed argv per transition in `compact-admission-v1.md`).
+- Retro writes prose rules only; a sensor-catchable finding is a proposal for a next cycle, not code.
+- Exception, without a negotiated protocol: `awm change new` needs a receipt of HEAD, so finishing runs
+  `awm sensors run` once when a later commit left HEAD without one (published 9.24.3 and the prerelease
+  CLI both answer `receipt-missing`).
+- With a negotiated protocol: after the seal, documents are written only through `cycle apply` to
+  destinations the approved write policy grants, then `cycle finish`; no sensor run is needed.
+- `protocol: null` now abandons the opened run: left open it freezes the sensors after the QA mark.
+- The `--fast` `skipped` exception also requires a `reason` not starting with `quality-cycle-`.
+- A certified quality run has no trivial Change Record opt-out; a local merge first checks that the
+  verified commit holds the base.
+
+Versions: development-process 2.5.0, executing-plans 2.4.1, finishing-a-development-branch 2.6.0,
+harness-retro 3.3.0, post-implementation-docs 2.4.0, subagent-driven-development 2.8.1,
+verification-before-completion 1.8.0, writing-plans 2.7.0. Bundle `dev` stays 4.17.0.
+
+## feat(process): proportionate execution, verifiable review and seal (R3) — 2026-12-26
+
+- With any CLI: the full suite runs once, on the candidate that is sealed or QA'd (a CI run of
+  the same commit counts). Each implementation or correction round, and slice DONE, run declared
+  and affected tests plus `awm sensors run --slice` only when every sensor running the test suite
+  is scoped (`closureOnly`) or none exists, otherwise `--fast` (where `skipped` with no `fast`
+  sensor is expected); a change to shared code brings the suite forward.
+- Trade-off: security, depcheck and the whole suite run only in the full no-flag gate on the
+  candidate, which stays mandatory before anything closes.
+- General review owns integration and performance, with a measured count for repeated
+  per-element cost. An install or launch failure is not a behavioural RED.
+- Authorized `.stitch/designs/` retirement moved from `finishing-a-development-branch` to
+  `post-implementation-qa`, before the candidate is frozen.
+- With a negotiated protocol only: reserved dispatches, `AWM-DISPATCH/1` header, one
+  `AWM-VERDICT/1` line per reviewer and `cycle seal` after QA.
+- A proof now fails when its requirement is not met or regresses (R2 wording fix).
+- CI runs `npm run test:compact-cli` once in `portability`, plus installed review and seal cases
+  against a CLI compiled from a pinned public commit. That is prerelease source evidence, not a
+  published or certified pair; `cli-certification.json` is unchanged.
+- Versions: `subagent-driven-development` 2.8.0, `executing-plans` 2.4.0,
+  `post-implementation-qa` 2.6.0, `finishing-a-development-branch` 2.5.0,
+  `requesting-code-review` 1.3.0, `test-driven-development` 1.1.0,
+  `verification-before-completion` 1.7.0, `development-process` 2.4.0,
+  `writing-plans` 2.6.3, `dispatching-parallel-agents` 1.1.0, `using-git-worktrees` 1.2.0
+  (a green CI run of the base commit is the baseline), `setup-sensors` 1.5.0,
+  `receiving-code-review` 1.1.2. Ships in bundle
+  `dev` 4.17.0.
+
+## feat(process): verifiable design and proportionate proofs (R2) — 2026-12-26
+
+- New `writing-plans/references/compact-authoring-v1.md`: authoring mark, per-slice
+  `Impacto` line and per-requirement `Prueba` line, written with any CLI version.
+- Design contract asks for verifiable requirements and the impact of a changed
+  contract; the plan Self-Review contrasts each proof with the result it claims.
+- With a negotiated protocol only, a new plan declares it (`quality-cycle.md`).
+  A planless correction now means no plan for that correction.
+- `writing-plans` 2.6.2, `brainstorming` 1.6.0, `development-process` 2.3.0,
+  `systematic-debugging` 1.3.1. Ships in bundle `dev` 4.17.0.
+
+## feat(process): quality cycle entry routes and flow indexes (R1, inactive) — 2026-12-26
+
+- `development-process` 2.2.0 and `systematic-debugging` 1.3.0 carry an
+  `AWM:FLOW v1` index tied to their routing tables; the direct TDD route stays
+  distinct from the planned one.
+- New `development-process/references/quality-cycle.md`: the only condition for
+  `awm cycle`. Without that command the flow is unchanged.
+- `brainstorming` 1.5.0, `writing-plans` 2.5.0, `using-git-worktrees` 1.1.0:
+  reach that reference at entry and workspace hand-off.
+- Bundle `dev` 4.16.0→4.17.0. The protocol is not activated; see
+  `docs/quality-evidence-activation.md`.
+
 ## feat(process): QA worktree mutations, severity rubric, verify-cmd-source — 2026-10-20
 
 - `post-implementation-qa` 2.3.0: `deep-review-prompt.md` adds a severity rubric

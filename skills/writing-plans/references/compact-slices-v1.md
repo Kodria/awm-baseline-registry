@@ -22,6 +22,8 @@ once at the narrowest shared boundary; do not repeat shared commands or source p
 
 ## Canonical slice prose
 
+A new plan also follows `compact-authoring-v1.md`; the example below is the unmarked historical form.
+
 Each exact anchor immediately precedes its manifest-matching `### Slice ID: Title`.
 Each slice contains exactly five complete sections:
 

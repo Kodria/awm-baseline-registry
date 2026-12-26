@@ -50,7 +50,12 @@ git diff {BASE_SHA}..{HEAD_SHA}
 - Tests actually test logic (not mocks)?
 - Edge cases covered?
 - Integration tests where needed?
-- All tests passing?
+- Declared and affected tests passing? Do not run the full suite by default; if you do, say why.
+
+**Integration, compatibility and performance (your scope):**
+- Compatible with existing consumers and stored data? Do the slices or components work together?
+- When more than one slice or caller triggers the same per-element query, call or scan, require a measured
+  count (operations for N elements) before accepting it: reading the code is not a measurement.
 
 **Requirements:**
 - All plan requirements met?
@@ -112,6 +117,17 @@ git diff {BASE_SHA}..{HEAD_SHA}
 - Avoid giving a clear verdict
 - Raise an issue you can't anchor to a failing test, a sensor rule ID, or a `file:line`
 - Override a deterministic sensor/test result with your own judgment
+
+## Native verdict (reserved dispatch only)
+
+WHEN the first line of your prompt is `AWM-DISPATCH/1 <dispatchId>`, end your final message, also through
+Handback, with exactly one line after the format above, carrying that dispatch id:
+
+`AWM-VERDICT/1 {"dispatchId":"4aea672b-b36a-40fc-9c95-9af44685a201","result":"clean","findingIds":[]}`
+
+`result` is `clean` with no findings, `changes-requested` with the finding IDs (`F1`, `F2` by report order
+when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
+header, keep the format above alone.
 
 ## Example Output
 

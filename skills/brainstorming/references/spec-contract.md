@@ -9,6 +9,15 @@ Use EARS templates and prioritize `IF <trigger>, THEN THE <system> SHALL
 <response>` for unwanted behavior: it specifies edge cases, invalid inputs, and
 error paths early. Give every requirement a stable ID and make each one 1:1 testable.
 
+## Verifiable requirements
+
+Each requirement states a stable ID, its condition (the error condition included) and a result someone can observe.
+For a defect, also state the current behavior, the expected one and the case that separates them.
+When the design changes a contract, name its interface, consumers, integrations, dependencies, and the security, data and robustness risks.
+A private change says so in one line: `interno`.
+
+## Review
+
 Self-review after writing and fix inline:
 
 1. **Placeholder scan:** no TBD, TODO, incomplete section, or vague requirement.

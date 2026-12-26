@@ -5,7 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as installedAcceptance from './installed-admission-acceptance.mjs';
+import { assertPortabilityAcceptance, assertPortabilityNegatives } from './portability-acceptance-contract.mjs';
 import { compareSemver } from '../scripts/semver.mjs';
+import { assertTableMatchesFlow, flowBlock, statements, stepRows } from './flow-block.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(path.join(root, file), 'utf8');
@@ -44,7 +46,9 @@ const producer = [
   'Unmarked historical plans are readable migration inputs, never executable; there is no Task/Tracks or legacy execution option.',
 ];
 const admission = [
-  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition.',
+  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.',
+  'Add `--verify-sensors` to the first admission before the first dispatch. Keep the flag on every admission until one with it has returned `admitted` for this execution; only then omit it. If you cannot show that it did, keep it. A handoff admission of the same HEAD that returned `admitted` with it counts. An admission without the flag launches no sensor or test; every other admission condition still applies to each one.',
+  'After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA\'s last full run and launch no sensor or test.',
   'Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.',
   '`migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.',
   'Missing command/strict support, stale or unverifiable consumed CLI/registry contracts, or non-pass sensor evidence blocks; show named components and actionable diagnostics, never bypass.',
@@ -81,8 +85,9 @@ const retroMarkerClauses = [
   'There is no CLI marker-edit command; never invent a lifecycle command, fabricate COMPLETE, or change an unrelated plan.',
   'Validate the updated bytes with `awm plan validate "$active_plan" --cwd . --json` and retain the new CLI-derived identity.',
   'If a real current branch binding exists, use the existing `awm watch rebind --plan "$active_plan"` only when its actual binding/proof preconditions permit; otherwise block for reviewed recovery.',
-  'The pre-edit capture remains historical: rerun genuine affected verification when its fingerprint or current-evidence proof includes the changed plan; never relabel or re-fingerprint old PASS evidence.',
-  'Re-admit the exact updated plan identity with all required currentness, sensor, journal and custody gates before the next lifecycle phase; a marker alone authorizes nothing.',
+  'The pre-edit capture remains historical: never relabel or re-fingerprint old PASS evidence, and the marker edit reruns no sensor or test.',
+  'A gate that asks for new verification because of that edit blocks and is reported to the owner; retro never launches it or invents a command or token.',
+  'Re-admit the exact updated plan identity with all required currentness, journal and custody gates, without `--verify-sensors`, before the next lifecycle phase; a marker alone authorizes nothing.',
 ];
 function assertRetroMarker(text) {
   const start = text.indexOf('### 11. Capture and close the retro');
@@ -185,11 +190,18 @@ test('RF-2.5 release metadata and actual tag-producing job require compatible CL
   assert.equal(JSON.parse(read('catalog.json')).bundles.find(entry => entry.name === 'dev').version, bundle.version);
   for (const file of ['.github/workflows/validate.yml', '.github/workflows/auto-tag.yml']) {
     const body = read(file); const install = body.indexOf('Install Context Kernel compatible CLI');
-    for (const command of ['node tests/r16-compact-only-contract.test.mjs', 'node tests/r16-compact-only-cli-acceptance.mjs']) {
+    // validate.yml runs the CLI acceptance through the isolated portability contract below.
+    const direct = file.includes('auto-tag') ? ['node tests/r16-compact-only-cli-acceptance.mjs'] : [];
+    for (const command of ['node tests/r16-compact-only-contract.test.mjs', ...direct]) {
       assert.ok(body.indexOf(command) > install, `${file}: ${command}`);
       if (file.includes('auto-tag')) assert.ok(body.indexOf(command) < body.indexOf('Compute and push next tag'));
     }
   }
+});
+test('R3: portability runs the installed acceptance once, after both installs, and cannot forgive it', () => {
+  const workflow = read('.github/workflows/validate.yml');
+  assertPortabilityAcceptance(workflow);
+  assertPortabilityNegatives(workflow);
 });
 test('RED semantic mutations remove each exact normative rule and every consumer independently', () => {
   for (const [file, heading, clauses] of [
@@ -206,4 +218,368 @@ test('RED semantic mutations remove each exact normative rule and every consumer
     const rule = 'Apply it exactly; only `admitted` for the current plan identity may continue.';
     assert.throws(() => requireClauses(text.replace(rule, ''), '## Compact admission — BLOCKING', [rule]), /missing normative clause/, name);
   }
+});
+
+// R1 (quality evidence): entry routes and the one shared condition for the quality cycle.
+const cycleRef = 'skills/development-process/references/quality-cycle.md';
+// Exact statements, per section: removing, inverting or adding one must be a deliberate contract change.
+const referenceContract = {
+  '## Availability': [
+    "This file applies only when `awm help cycle` exits 0.",
+    "Neither `awm cycle --help`, which exits 0 on any CLI, nor the word \"cycle\" in `awm --help` proves it.",
+    "Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.",
+  ],
+  '## Entry check': [
+    "At a direct or orchestrated entry run `awm preflight --require-current` once per session; it runs no sensor.",
+    "When its `entry` check reports instructions changed since the session started, ask for a new session before dispatching.",
+    "Rereading the files, your own statement or an earlier receipt does not prove a reload.",
+    "When the entry is only unverified, keep the conversation and the draft, and claim no reload.",
+  ],
+  '## Open once': [
+    "For work that will change behavior, run `awm cycle open --flow <development-process|systematic-debugging>`",
+    "once, in the checkout where you start (add `--base <ref>` when the branch delivers elsewhere than the default).",
+    "- `protocol: quality-evidence/v1`: keep the `runId` in your report and handoff. Continue it with",
+    "  `awm cycle resume --run <id>` from its bound checkout.",
+    "- `protocol: null`: no registry negotiates the protocol. Release the run with",
+    "  `awm cycle abandon --run <id> --reason protocol-not-negotiated` (left open, it freezes the sensors once QA",
+    "  marks the plan) and stay in historical mode.",
+    "- `incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.",
+    "- Any other error: report it once; it adds no phase block.",
+    "Never open a second run for the same work.",
+  ],
+  '## Mark a new plan': [
+    "Only when the open run returned `protocol: quality-evidence/v1`, write `<!-- AWM:PROTOCOL quality-evidence/v1 -->` alone,",
+    "outside code fences, in the header of a new plan before its first `awm plan validate`.",
+    "Never edit an admitted plan to add it: it keeps the provenance it was admitted under.",
+    "The comment without that run certifies nothing.",
+  ],
+  '## Bind the workspace': [
+    "Bind only a run whose `open` returned a protocol. Once the workspace is chosen or created, run from the starting checkout:",
+    "```",
+    "awm cycle bind --run <id> --worktree <root>",
+    "```",
+    "then `awm cycle resume --run <id>` from `<root>`. Bind before the first change, also when you stay in the current checkout.",
+    "The starting checkout keeps no second copy of the run.",
+    "`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.",
+  ],
+  '## Record route facts': [
+    "Record each route decision before acting on it, with the fact names of the skill's `AWM:FLOW` block:",
+    "```",
+    "echo '{\"type\":\"route\",\"operationId\":\"plan.required.1\",\"data\":{\"fact\":\"plan.required\",\"value\":true}}' | awm cycle observe --run <id>",
+    "```",
+    "Use a new `operationId` for a changed decision. Record only what was decided or seen; a fact nobody",
+    "recorded stays unknown. A declaration can add obligations, never remove them.",
+  ],
+  '## Review, cleanup and seal': [
+    "For a run that negotiated a protocol and has a plan. Dispatch every delegated role as the Native verdict",
+    "contract in `../../subagent-driven-development/references/review-cycle-v1.md` says, from the starting or the",
+    "bound checkout, without `--cwd`.",
+    "After QA findings are closed and any authorized design cleanup is committed:",
+    "1. Leave the tree clean. QA's full run counts: when this run already has a passing no-flag `awm sensors run` receipt for",
+    "   exactly this commit (`.awm/sensors/runs/<commit>.json`) and nothing changed since, do not request another; otherwise",
+    "   run `awm sensors run` on that commit. A changed candidate takes a new run.",
+    "   With a declared limit (`opt-out` or `native-gate`), run no sensor: seal directly and the approval is `limited`.",
+    "2. Have `fidelity` and `quality-lens` (or `security`) reviews of that commit, by different non-implementers,",
+    "   each reserved with `--phase qa --scope branch`, one reservation per panel lens (Reservation names in",
+    "   `../../post-implementation-qa/deep-review-prompt.md`).",
+    "3. `awm cycle seal --run <id> --plan <plan>` and follow its `next` when rejected. It runs no test.",
+    "4. A technical change after the seal returns to execution and QA: `awm cycle reopen --run <id>`.",
+  ],
+  '## After the seal': [
+    "For a sealed run with a plan. Docs, retro and finishing launch no sensor and no test. In order:",
+    "1. Commit the plan mark the seal wrote.",
+    "2. Write a guide or a learning only with `awm cycle apply --run <id> --phase <docs|retro> --file <patch.json>`",
+    "   (`{\"path\",\"priorDigest\",\"content\"}`; `priorDigest` is null for a new file), and only to a destination the",
+    "   approved policy grants that phase. Report anything else as a pending proposal: do not write or commit it.",
+    "   Delivery is checked commit by commit, so reverting such a commit does not clear it.",
+    "3. `awm cycle finish --run <id> --phase docs`, then `--phase retro`; commit what each changed. The CLI writes the",
+    "   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
+    "   does not stop the phase; a rejection does.",
+    "4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.",
+    "5. Certified run only, with no trivial opt-out: create the record even when the plan declares",
+    "   `**Change Record:** ninguno`, and report that. `awm change new <slug>` uses the sealed commit's receipt (run no sensor);",
+    "   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and",
+    "   `awm change validate --strict`. A `not_certified` run gets no record: say so.",
+    "6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.",
+    "A technical change after the seal is rejected as `technical-change`. Only when the owner wants it in this",
+    "delivery, `awm cycle reopen --run <id>` returns the same run to execution and QA.",
+  ],
+  '## Planless correction': [
+    "For a standalone debugging run that negotiated a protocol and has no plan for this correction. Do not invoke",
+    "`post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted",
+    "plan, and QA would send the work back to `systematic-debugging`.",
+    "1. Commit everything, then run `awm sensors run` on that commit (with a declared `opt-out` or `native-gate` limit, none).",
+    "2. Get two clean reviews of the branch from different reviewers, neither the implementer. Reserve each with",
+    "   `awm cycle reserve --run <id> --scope branch --phase qa --role <fidelity|quality-lens> --round <n> --implementer <parent|dispatchId>`,",
+    "   with `--lens` for a `quality-lens`, as the review argv of the Native verdict contract says;",
+    "   start its prompt with the printed header and ask it to end with the `AWM-VERDICT/1` line. `fidelity` checks",
+    "   the root cause and the failing test.",
+    "3. `awm cycle seal --run <id>`, without `--plan`.",
+    "4. `awm cycle finish --run <id> --phase close`, then follow the `next` it prints and deliver as the owner decides.",
+  ],
+  '## Write policy': [
+    "`awm cycle policy propose --file <path>` writes nothing and prints the approval digest.",
+    "Run `awm cycle policy accept --file <path> --approve <digest>` only with the owner's explicit approval of that exact content, before QA.",
+    "Without it, no guide is writable after QA.",
+  ],
+};
+function assertCycleReference(text) {
+  assert.deepEqual(text.split('\n').filter((line) => line.startsWith('## ')), Object.keys(referenceContract), 'reference sections');
+  for (const [heading, lines] of Object.entries(referenceContract)) assert.deepEqual(statements(text, heading), lines, heading);
+}
+test('ENT-01: the quality cycle condition and its entry rules live in one shared reference', () => {
+  const text = read(cycleRef);
+  assertCycleReference(text);
+  assert.throws(() => assertCycleReference(text.replace('Never open a second run', 'Open a second run')), /Open once/);
+  assert.throws(() => assertCycleReference(`${text}\n## Extra\n\nAlso open on any CLI.\n`), /reference sections/);
+});
+
+const gate = 'WHEN `awm help cycle` exits 0, ';
+const entries = [
+  ['development-process', '## Harness Preflight (advisory at entry)',
+    `${gate}read \`references/quality-cycle.md\` and apply it before routing; otherwise nothing changes.`],
+  ['brainstorming', '## Hard Gate',
+    `${gate}read \`../development-process/references/quality-cycle.md\` before the first question.`],
+  ['writing-plans', '## Overview',
+    `${gate}read \`../development-process/references/quality-cycle.md\` before authoring (entry check, one run per piece of work).`],
+  ['using-git-worktrees', '## Step 2: Transfer the Quality Run',
+    `${gate}read \`../development-process/references/quality-cycle.md\`. Only when the open run negotiated a protocol (not \`protocol: null\`), bind it to the workspace you will use (new, existing or current) before changing anything.`],
+];
+test('ENT-01: direct and orchestrated entries reach the shared reference and never call cycle ungated', () => {
+  for (const [name, heading, line] of entries) {
+    const text = read(`skills/${name}/SKILL.md`);
+    const check = (candidate) => {
+      assert.ok(statements(candidate, heading).includes(line), `${name}: missing gate line`);
+      assert.deepEqual(candidate.split('\n').filter((each) => each.includes('quality-cycle.md')), [line], `${name}: one gated reference`);
+    };
+    check(text);
+    assert.throws(() => check(text.replace(line, line.replace('before', 'after'))), /missing gate line/, name);
+    assert.doesNotMatch(text, /awm cycle /, `${name}: cycle verbs belong to the shared reference`);
+  }
+});
+
+test('ENT-01: every workspace path goes through the run hand-off before setup', () => {
+  const text = read('skills/using-git-worktrees/SKILL.md');
+  assert.deepEqual(statements(text, '## Step 2: Transfer the Quality Run'), [entries[3][2]]);
+  const check = (candidate) => {
+    assert.equal([...candidate.matchAll(/skip to Step 2\b/gi)].length, 3, 'skips land on Step 2');
+    assert.doesNotMatch(candidate, /skip to Step 3/i);
+    assert.ok(candidate.includes('\n**Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you\'re working in the current directory instead. Then continue with Step 2, setup and baseline tests in place.\n'), 'sandbox fallback passes Step 2');
+  };
+  check(text);
+  assert.throws(() => check(text.replace('skip to Step 2', 'skip to Step 3')));
+  assert.throws(() => check(text.replace('continue with Step 2, setup', 'continue with setup')), /sandbox fallback/);
+});
+
+test('ENT-01: a voice entry keeps the conversation, the alternatives and the approval', () => {
+  const clause = 'A voice or dictated entry changes nothing: keep the conversation, offer the alternatives and obtain explicit approval before any execution.';
+  const text = read('skills/brainstorming/SKILL.md');
+  requireClauses(text, '## Hard Gate', [clause]);
+  assert.throws(() => requireClauses(text.replace(clause, ''), '## Hard Gate', [clause]), /missing normative clause/);
+});
+
+function assertLifecycleIndex(text) {
+  assertTableMatchesFlow(text);
+  const flow = flowBlock(text);
+  assert.equal(flow.flowId, 'development-process');
+  // Every skill the lifecycle table routes to has a step; an added route needs an index entry.
+  const rows = section(text, '## Lifecycle State').split('\n').filter((line) => line.startsWith('|')).slice(2);
+  for (const row of rows) assert.match(row.split('|')[4] ?? '', /`[a-z0-9.-]+`/, `route without step: ${row}`);
+  assert.equal(flow.revision, 1);
+  assert.deepEqual(stepRows(flow), [
+    "brainstorming | design |  | ui-design+writing-plans | once | {\"not\":\"design.available\"} | conditional",
+    "ui-design | design | brainstorming | writing-plans | once | \"ui.changed\" | conditional",
+    "writing-plans | planning | brainstorming+ui-design |  | once | \"always\" | required",
+    "execution | execution | writing-plans |  | slice | \"always\" | required",
+    "qa | qa | execution |  | round | \"always\" | required",
+    "docs | docs | qa |  | once | \"always\" | required",
+    "retro | retro | docs |  | once | \"always\" | required",
+    "finishing | close | retro |  | once | \"always\" | required",
+  ]);
+}
+test('ENT-01: the development flow index matches the Lifecycle State table', () => {
+  const text = read('skills/development-process/SKILL.md');
+  assertLifecycleIndex(text);
+  assert.throws(() => assertLifecycleIndex(text.replace('"after":["qa"]', '"after":[]')), /edges of docs/);
+  const extra = text.replace('| `awm-retro-complete` | Finishing |', '| Extra | Extra | `extra-skill` | | |\n| `awm-retro-complete` | Finishing |');
+  assert.notEqual(extra, text);
+  assert.throws(() => assertLifecycleIndex(extra));
+});
+
+// R2 (quality evidence): verifiable design and proportionate proofs.
+const specContract = 'skills/brainstorming/references/spec-contract.md';
+const authoringRef = 'skills/writing-plans/references/compact-authoring-v1.md';
+const reviewerPrompt = 'skills/writing-plans/plan-document-reviewer-prompt.md';
+const exampleLines = (name) => read(`tests/fixtures/authoring-v1/${name}.md`).split('\n');
+// Removing each clause from its governing section must break the contract.
+function pinClauses(file, heading, clauses) {
+  const text = read(file);
+  requireClauses(text, heading, clauses);
+  for (const clause of clauses) assert.throws(() => requireClauses(text.replace(clause, ''), heading, clauses), /missing normative clause/, `${file}: ${clause}`);
+}
+function assertRegressionOracle(plan) {
+  const manifest = JSON.parse(plan.match(/START v1 -->\n([\s\S]*?)\n<!-- AWM:COMPACT-SLICES:END/)[1]);
+  const [requirement] = manifest.requirements;
+  const between = (from, to) => plan.slice(plan.indexOf(`\n${from}\n`), plan.indexOf(`\n${to}\n`)).split('\n');
+  const stated = between('#### Implementation', '#### Edge cases').filter((line) => line.startsWith(`${requirement}: `));
+  assert.equal(stated.length, 1, 'the requirement is stated once under its stable ID');
+  assert.match(stated[0], /\b(?:IF|WHEN) .+SHALL .+ Before: .+ After: /, 'condition, result, before and after');
+  const proofs = between('#### Evidence', '#### Fallback').filter((line) => line.startsWith('Prueba |'));
+  assert.equal(proofs.length, 1, 'one proof per requirement');
+  const [, id, failure, command] = proofs[0].split(' | ');
+  assert.equal(id, requirement, 'the proof names the requirement it proves');
+  assert.ok(failure, 'the proof names an observable failure');
+  assert.ok(manifest.slices[0].redCommands.includes(command), 'the proof runs in RED');
+}
+test('DIS-01: regression oracle — the design contract links ID, original failure and corrected behavior', () => {
+  pinClauses(specContract, '## Verifiable requirements', [
+    'Each requirement states a stable ID, its condition (the error condition included) and a result someone can observe.',
+    'For a defect, also state the current behavior, the expected one and the case that separates them.',
+  ]);
+  for (const name of ['private-transformation', 'shared-contract']) {
+    const plan = exampleLines(name).join('\n');
+    assertRegressionOracle(plan);
+    assert.throws(() => assertRegressionOracle(plan.replace(' Before: ', ' ')), /before and after/);
+    assert.throws(() => assertRegressionOracle(plan.replace(/^Prueba \| RF-[0-9.]+/m, 'Prueba | RF-9.9')), /names the requirement/);
+  }
+  pinClauses('skills/writing-plans/SKILL.md', '## Slice Structure', [
+    'Read `references/compact-authoring-v1.md` before writing slices and apply it to every new plan, v1 or v2: mark, one `Impacto` line per slice, one `Prueba` line per requirement.',
+  ]);
+  pinClauses('skills/writing-plans/references/compact-slices-v1.md', '## Canonical slice prose', [
+    'A new plan also follows `compact-authoring-v1.md`; the example below is the unmarked historical form.',
+  ]);
+  assert.ok(read('skills/writing-plans/references/compact-slices-v2.md').includes('`compact-authoring-v1.md`'), 'v2 keeps the authoring lines');
+});
+
+test('PLN-03: false positive — a constant assertion with the right ID and command is rejected in review', () => {
+  pinClauses(reviewerPrompt, '## What to Check', [
+    '| Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail when the requirement is not met or regresses, and pass when it is met. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |',
+  ]);
+  pinClauses(reviewerPrompt, '## Calibration', ['a proof that cannot fail on the defect']);
+  // The Self-Review is the step the workflow actually reaches; the prompt above is not dispatched by any skill.
+  pinClauses('skills/writing-plans/SKILL.md', '## Self-Review', [
+    '**5. Proof discrimination:** contrast each `Prueba` line with the result its requirement demands: the named case must fail when the requirement is not met or regresses, and pass when it is met. Replace a constant or tautological proof even when its ID and command are valid, and a defect proof that does not separate before from after.',
+  ]);
+  pinClauses(authoringRef, '# Compact authoring v1', [
+    'Whether a proof catches the defect is judged in the `writing-plans` Self-Review, not by the CLI.',
+  ]);
+  assert.ok(read(reviewerPrompt).includes('the Requirement tags, Traceability and Orphans rows do not apply'), 'the tier exemption names its rows');
+  pinClauses(authoringRef, '## Requirements and proofs', [
+    'Choose the shortest case that fails because of the regression. Reuse coverage that already does; justify any costly walkthrough.',
+    'Declare each source once in the manifest; slices cite its ID.',
+  ]);
+  pinClauses(authoringRef, '## Not a proof', [
+    'This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the Self-Review rejects it.',
+  ]);
+  // The tautology differs from the useful proof only in the failure it claims: shape cannot tell them apart.
+  const useful = exampleLines('private-transformation').find((line) => line.startsWith('Prueba |')).split(' | ');
+  const tautology = section(read(authoringRef), '## Not a proof').split('\n').find((line) => line.startsWith('Prueba |')).split(' | ');
+  assert.deepEqual([tautology[1], tautology[3]], [useful[1], useful[3]]);
+  assert.notEqual(tautology[2], useful[2]);
+});
+
+// R4: the transitions after QA are a typed argv list; none may ask for empirical evidence.
+function assertPostQaAdmission(text) {
+  const block = text.match(/<!-- AWM:POST-QA-ADMISSION v1 -->\n```json\n([\s\S]*?)\n```/);
+  assert.ok(block, 'typed post-QA admission list');
+  const argv = ['plan', 'admit', 'PLAN_PATH', '--provider', 'TARGET', '--cwd', '.', '--require-current', '--json'];
+  assert.deepEqual(JSON.parse(block[1]), { docs: [argv], retro: [argv], close: [argv] });
+}
+test('DOC-01/DOC-02/RET-05: admission after QA is a typed, read-only argv per transition', () => {
+  const text = read(admissionPath);
+  assertPostQaAdmission(text);
+  assert.throws(() => assertPostQaAdmission(text.replace('"--require-current", "--json"]],\n  "close"', '"--require-current", "--verify-sensors", "--json"]],\n  "close"')));
+  assert.throws(() => assertPostQaAdmission(text.replace('AWM:POST-QA-ADMISSION', 'AWM:OTHER')), /typed post-QA/);
+  const commands = name => [...read(`skills/${name}/SKILL.md`).matchAll(/^\s*awm plan admit [^\n]*$/gm)].map(match => match[0]);
+  for (const name of ['post-implementation-docs', 'harness-retro', 'finishing-a-development-branch']) {
+    for (const command of commands(name)) assert.doesNotMatch(command, /--verify-sensors/, name);
+  }
+  assert.equal(commands('harness-retro').length, 1, 'the retro capture admission is inspected');
+});
+
+// R4: the three phases after QA launch nothing, and say so where the agent acts.
+const fences = text => [...text.matchAll(/```[a-z]*\n([\s\S]*?)```/g)].map(match => match[1]).join('\n');
+const launches = /^\s*(?:awm sensors (?:run|hook-fast|baseline)|npm (?:run )?test|<test command>|pytest|cargo test|go test)\b/m;
+const phases = {
+  'post-implementation-docs': ['### Step 5: Revisar sin volver a ejecutar', 'Después de QA esta fase no corre sensores ni tests.'],
+  'harness-retro': ['## No verification run here', 'Retro follows QA: it runs no sensor and no test, and reuses QA\'s last full run. A suggestion creates no configuration, code or test'],
+  'finishing-a-development-branch': ['### Step 1: Verify Tests', 'Finishing follows QA and runs no test and no sensor'],
+};
+function assertNoLaunch(name, text) {
+  const [heading, rule] = phases[name];
+  const start = text.indexOf(`\n${heading}\n`);
+  assert.ok(start >= 0 && text.slice(start, text.indexOf('\n##', start + heading.length + 1)).includes(rule), `${name}: missing rule`);
+  assert.doesNotMatch(fences(text), launches, `${name}: orders a run after QA`);
+  assert.ok(text.includes('WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal'), `${name}: quality run hand-off`);
+}
+test('DOC-02/RET-05: docs, retro and finishing order no sensor or test run', () => {
+  for (const name of Object.keys(phases)) {
+    const text = read(`skills/${name}/SKILL.md`);
+    assertNoLaunch(name, text);
+    assert.throws(() => assertNoLaunch(name, text.replace(phases[name][1], '')), /missing rule/);
+    for (const planted of ['awm sensors run', 'npm test -- tests/structural']) {
+      assert.throws(() => assertNoLaunch(name, `${text}\n\`\`\`bash\n${planted}\n\`\`\`\n`), /orders a run/);
+    }
+    assert.throws(() => assertNoLaunch(name, text.replace('After the seal', 'Elsewhere')), /hand-off/);
+  }
+  const retro = read('skills/harness-retro/SKILL.md');
+  assert.doesNotMatch(retro, /manufacture the (?:original )?failure|run the sensor/i);
+  const proof = read('skills/verification-before-completion/SKILL.md');
+  assert.ok(proof.includes('## After QA closed'), 'completion gate reuses the last full run');
+  assert.doesNotMatch(proof, /docs Step 5, finishing \/ Change Record, and any claim/);
+});
+
+const closingClauses = [
+  ['finishing-a-development-branch', 'A certified quality run has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report.'],
+  ['finishing-a-development-branch', 'step 2 and **Trivial changes (opt-out)** do not.'],
+  ['finishing-a-development-branch', 'A `code-changed-after-verification` that names anything besides documentation, phase marks or records is a technical change: return to execution and QA; only a HEAD moved by those goes to step 2.'],
+  ['finishing-a-development-branch', 'git merge-base --is-ancestor <base-branch> <verified-commit>\n# Non-zero: do not merge.'],
+  ['finishing-a-development-branch', '# Non-zero: do not merge. Switch back and bring the base into the feature branch, then return to QA:\n#   git checkout <feature-branch> && git merge <base-branch>\n# (Or use Option 2 only if the repository\'s CI verifies pull requests.)'],
+  ['finishing-a-development-branch', '# Only right after the merge above was actually made, undo it with: git reset --keep ORIG_HEAD'],
+  ['finishing-a-development-branch', 'Finishing follows QA and runs no test and no sensor, with one exception, the receipt run of Step 4.1 (its step 2)'],
+  ['finishing-a-development-branch', 'A change with no plan or QA behind it has no QA run: reuse the run `verification-before-completion` requires on the delivered commit, and if it is missing run it there before continuing.'],
+  ['setup-sensors', 'full no-flag run for QA; after QA nothing runs except the single receipt run finishing may need'],
+  ['subagent-driven-development', 'a no-flag full run is the QA gate (RF-5.3–5.5), not the per-slice gate; after QA nothing runs except the single receipt run finishing may need.'],
+  ['verification-before-completion', 'A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.'],
+  ['verification-before-completion', '`quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag'],
+];
+test('DOC-02: closing after QA has no dead end and orders no blind merge', () => {
+  for (const [name, clause] of closingClauses) {
+    const check = text => assert.ok(text.includes(clause), `${name}: missing ${clause}`);
+    const text = read(`skills/${name}/SKILL.md`);
+    check(text);
+    assert.throws(() => check(text.replace(clause, '')), /missing/);
+  }
+  const finish = read('skills/finishing-a-development-branch/SKILL.md');
+  assert.ok(finish.indexOf('git merge-base --is-ancestor') < finish.indexOf('git merge --no-ff'), 'the check precedes the merge');
+  assert.ok(finish.indexOf('git merge --no-ff') < finish.indexOf('git reset --keep ORIG_HEAD'), 'the undo follows the merge it undoes');
+  assert.equal(finish.split('git reset --keep').length, 2, 'one undo order, after the merge');
+  const reviewer = read('skills/subagent-driven-development/code-quality-reviewer-prompt.md').replace(/\s+/g, ' ');
+  const closure = 'For QA closure surfaces, require a no-flag full `awm sensors run` instead; after QA nothing runs except the single receipt run finishing may need.';
+  const check = text => assert.ok(text.includes(closure), 'reviewer prompt: closure surfaces');
+  check(reviewer);
+  assert.throws(() => check(reviewer.replace(closure, '')), /closure surfaces/);
+});
+
+// I2: admission asks for sensor evidence once per plan execution; no other order of the flag, inline or fenced.
+function assertVerifyOnce(text) {
+  assert.deepEqual(text.split('\n').filter(line => line.includes('--verify-sensors')), [`- ${admission[1]}`, `- ${admission[2]}`],
+    'only the once-per-execution clause and the after-QA clause name the flag');
+}
+test('EJE-07: sensors run at the first admission only, never on resume, dispatch or transition', () => {
+  const text = read(admissionPath);
+  assertVerifyOnce(text);
+  for (const mutated of [
+    text.replace('--require-current --json` before first dispatch', '--require-current --verify-sensors --json` before first dispatch'),
+    `${text}\n- On every resume, add \`--verify-sensors\`.\n`,
+    text.replace('until one with it has returned `admitted`', 'until one with it has run'),
+    text.replace('If you cannot show that it did, keep it.', 'A retry or resume omits it.'),
+    text.replace('only then omit it', 'omit it after the first attempt'),
+  ]) {
+    assert.notEqual(mutated, text);
+    assert.throws(() => assertVerifyOnce(mutated), /only the once-per-execution clause/);
+  }
+  const ordered = /plan admit [^\n`]*--verify-sensors/;
+  for (const name of consumers) assert.doesNotMatch(read(`skills/${name}/SKILL.md`), ordered, name);
+  assert.match('run `awm plan admit p.md --verify-sensors` on resume', ordered, 'the detector reads inline commands');
 });

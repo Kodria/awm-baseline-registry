@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-version: "1.0.1"
+version: "1.2.0"
 license: Apache-2.0
 description: Use when implementing any feature or bugfix, before writing implementation code
 ---
@@ -129,6 +129,9 @@ Confirm:
 
 **Test errors?** Fix error, re-run until it fails correctly.
 
+A failure to install, build, import or launch is an environment failure, not a behavioural RED: fix the
+setup and watch the assertion fail for the missing behaviour.
+
 ### GREEN - Minimal Code
 
 Write simplest code to pass the test.
@@ -177,12 +180,17 @@ npm test path/to/test.test.ts
 
 Confirm:
 - Test passes
-- Other tests still pass
+- Other affected tests still pass
 - Output pristine (no errors, warnings)
 
 **Test fails?** Fix code, not test.
 
 **Other tests fail?** Fix now.
+
+"Affected" is not the full suite: that runs once, on the candidate that is sealed or QA'd (CI on the same
+commit counts). A change to code shared between slices brings it forward; say why.
+
+With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and, when the repo declares sensors, one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
 
 ### REFACTOR - Clean Up
 
@@ -303,7 +311,7 @@ test('rejects empty email', async () => {
 
 **Verify RED**
 ```bash
-$ npm test
+$ npm test path/to/form.test.ts
 FAIL: expected 'Email required', got undefined
 ```
 
@@ -319,7 +327,7 @@ function submitForm(data: FormData) {
 
 **Verify GREEN**
 ```bash
-$ npm test
+$ npm test path/to/form.test.ts
 PASS
 ```
 
@@ -334,7 +342,8 @@ Before marking work complete:
 - [ ] Watched each test fail before implementing
 - [ ] Each test failed for expected reason (feature missing, not typo)
 - [ ] Wrote minimal code to pass each test
-- [ ] All tests pass
+- [ ] Declared and affected tests pass
+- [ ] With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and, when the repo declares sensors, one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only if unavoidable)
 - [ ] Edge cases and errors covered

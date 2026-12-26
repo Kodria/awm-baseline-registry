@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-version: "1.4.2"
+version: "1.6.0"
 license: Apache-2.0
 description: Use before creative design work to clarify and approve a design
 ---
@@ -12,6 +12,8 @@ description: Use before creative design work to clarify and approve a design
 Do NOT begin implementation until the design is approved. Ask one question at a time; resolve every ambiguity before design. For each meaningful solution, present 2–3 approaches with tradeoffs, then obtain incremental user approval.
 Every behavior change receives a scaled design: short for simple work, detailed for
 complex work, but never exempt from design approval.
+A voice or dictated entry changes nothing: keep the conversation, offer the alternatives and obtain explicit approval before any execution.
+WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` before the first question.
 
 IF a candidate `awm: product-brief` is present, read
 `references/brief-preload.md` before asking any question.

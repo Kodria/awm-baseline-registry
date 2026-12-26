@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { compareSemver } from '../scripts/semver.mjs';
+import { assertPortabilityAcceptance, assertPortabilityNegatives } from './portability-acceptance-contract.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = relative => readFileSync(new URL(relative, root), 'utf8');
@@ -295,9 +296,11 @@ test('S3 validation and release workflows run both R15 gates before a release ta
   // A missing step yields -1, which would make every `> install` comparison below
   // trivially true. Assert the step exists before ordering anything against it.
   assert.ok(install >= 0, 'validate workflow must name the certified CLI install step');
-  for (const command of ['node tests/r15-compact-slices-contract.test.mjs', 'node tests/r15-compact-slices-cli-acceptance.mjs']) {
+  for (const command of ['node tests/r15-compact-slices-contract.test.mjs']) {
     assert.ok(validation.indexOf(command) > install, `validate workflow must run ${command} after the certified CLI install`);
   }
+  assertPortabilityAcceptance(validation);
+  assertPortabilityNegatives(validation);
   assert.ok(validation.includes('cli-latest-smoke'), 'validate must keep an advisory latest-CLI smoke job');
   assertR15ReleaseWorkflow(read('.github/workflows/auto-tag.yml'));
 });
@@ -342,4 +345,87 @@ test('the unattended controller closes the cycle in the same generation after th
   assert.match(closure, /esperar sus resultados con los heartbeats del paso 3 y correr `awm job gate`/);
   assert.match(closure, /Si una generación de reemplazo encuentra todas las tasks terminadas, ir directo al cierre: no redespachar ninguna task/);
   assert.match(closure, /Solo con gate verde se declara COMPLETE/, 'the gate rule must survive next to the new closure rule');
+});
+
+// R2 (quality evidence): a public surface names its interface and consumers.
+const authoringMark = '<!-- AWM:AUTHORING v1 -->';
+const authoringExample = name => read(`tests/fixtures/authoring-v1/${name}.md`);
+function authoringSlice(plan) {
+  assert.equal(plan.split('\n').filter(line => line === authoringMark).length, 1, 'one authoring mark');
+  const surfaces = plan.slice(plan.indexOf('#### Surfaces'), plan.indexOf('#### Implementation'));
+  const impacts = surfaces.split('\n').filter(line => line.startsWith('Impacto |'));
+  assert.equal(impacts.length, 1, 'one impact line under Surfaces');
+  const [, boundary, contract, consumers] = impacts[0].split('|').map(field => field.trim());
+  return { ...compactManifest(plan).slices[0], boundary, contract, consumers };
+}
+function assertPublicSurface(plan) {
+  const slice = authoringSlice(plan);
+  assert.equal(slice.risk, 'full-context');
+  assert.deepEqual(slice.fallback, ['public-contract']);
+  assert.ok(slice.boundary && slice.boundary !== 'interno', 'the boundary says what exceeds the slice');
+  assert.ok(slice.contract && slice.contract !== 'interno', 'a public surface names its interface');
+  assert.ok(slice.consumers && slice.consumers !== 'interno', 'a public surface names its consumers');
+}
+
+test('DIS-02: public surface — retiring the consumers of the public example breaks its contract', () => {
+  const shared = authoringExample('shared-contract');
+  assertPublicSurface(shared);
+  for (const retired of ['', 'interno']) {
+    assert.throws(() => assertPublicSurface(shared.replace('release gate and dashboard importer', retired)), /names its consumers/);
+  }
+  const bounded = authoringSlice(authoringExample('private-transformation'));
+  assert.equal(bounded.risk, 'bounded');
+  assert.deepEqual([bounded.contract, bounded.consumers], ['interno', 'interno']);
+});
+
+test('DIS-02: the authoring reference, design contract and plan review carry the impact rule', () => {
+  const reference = read('skills/writing-plans/references/compact-authoring-v1.md');
+  const part = (text, heading) => {
+    const start = text.indexOf(`\n${heading}\n`);
+    assert.ok(start >= 0, `missing section ${heading}`);
+    const next = text.indexOf('\n## ', start + heading.length + 1);
+    return text.slice(start, next < 0 ? text.length : next);
+  };
+  for (const [heading, name] of [['## Private change (bounded)', 'private-transformation'], ['## Shared contract (full-context)', 'shared-contract']]) {
+    const shown = part(reference, heading).split('\n');
+    const lines = authoringExample(name).split('\n').filter(line => /^(?:Impacto|Prueba) \|/.test(line));
+    assert.equal(lines.length, 2);
+    for (const line of lines) assert.ok(shown.includes(line), `${heading} must show: ${line}`);
+  }
+  const rules = [
+    // The Self-Review is the step the workflow reaches; the reviewer prompt is not dispatched by any skill.
+    ['skills/writing-plans/SKILL.md', '## Self-Review', [
+      '**6. Impact:** every slice that changes a contract names its interface, consumers, integrations, dependencies and security, data and robustness risks; a private change justifies the boundary that contains it. Fix any slice that does not.',
+    ]],
+    ['skills/writing-plans/references/compact-authoring-v1.md', '## Mark and lines', [
+      '- `<!-- AWM:AUTHORING v1 -->` once, alone, outside code fences, in the header.',
+      '- Under `#### Surfaces`, exactly one `Impacto | boundary | interface | consumers` line per slice.',
+      '- Under `#### Evidence`, exactly one `Prueba | ID | observable failure | command ID` line per owned requirement; the command is one of the slice\'s RED/GREEN commands and covers that ID.',
+      '`full-context` says what exceeds the boundary, never `interno`; a `public-contract` fallback names the interface and its consumers.',
+    ]],
+    ['skills/brainstorming/references/spec-contract.md', '## Verifiable requirements', [
+      'When the design changes a contract, name its interface, consumers, integrations, dependencies, and the security, data and robustness risks.',
+    ]],
+    ['skills/writing-plans/plan-document-reviewer-prompt.md', '## What to Check', [
+      '| Impact | In a newly authored plan, reject a missing authoring mark, a `full-context` slice that does not say what exceeds its boundary, and a changed contract without its interface or consumers |',
+    ]],
+  ];
+  for (const [file, heading, clauses] of rules) {
+    const text = read(file);
+    const check = candidate => {
+      // The reviewer prompt indents its headings inside the dispatched prompt.
+      const scope = file.endsWith('prompt.md')
+        ? candidate.slice(candidate.indexOf(heading), candidate.indexOf('## Calibration'))
+        : part(candidate, heading);
+      for (const clause of clauses) assert.ok(scope.includes(clause), `missing impact clause: ${clause}`);
+    };
+    check(text);
+    for (const clause of clauses) assert.throws(() => check(text.replace(clause, '')), /missing impact clause|missing section/, `${file}: ${clause}`);
+  }
+});
+
+test('DIS-02: historical examples stay unmarked and readable', () => {
+  for (const file of ['tests/fixtures/compact-slices-v1/reference-example.md', S3_FIXTURE]) {
+    assert.doesNotMatch(read(file), /AWM:AUTHORING/, file);
+  }
 });
