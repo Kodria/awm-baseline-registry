@@ -226,7 +226,7 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
 });
 
 test('EJE-07: work with no plan or QA ahead gets one full verification wherever that path ends', () => {
-  const rule = 'With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.';
+  const rule = 'With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and, when the repo declares sensors, one no-flag `awm sensors run`.';
   const pointer = 'Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.';
   const proof = 'skills/verification-before-completion/SKILL.md';
   const tdd = 'skills/test-driven-development/SKILL.md';
@@ -247,6 +247,7 @@ test('EJE-07: work with no plan or QA ahead gets one full verification wherever 
   // Stated once, in the frequency rule: the suite is not run twice, and a scoped or missing test sensor does not stand in for it.
   pin(cycle, '## Full suite frequency', '\n## ', [
     'A passing no-flag `awm sensors run` on the candidate commit counts as the full suite when its test sensor runs the whole suite (unscoped, no slice scoping applied), so the suite is not run twice; if there is no such sensor, run the suite.',
+    'A repo whose `.awm/sensors.json` is absent, `opt-out` or `native-gate` declares no sensors: order no sensor run there; the full suite still applies.',
   ]);
   const states = readdirSync(resolve(root, 'skills'), { recursive: true }).map(String)
     .filter(file => file.endsWith('.md') && read(`skills/${file}`).includes('counts as the full suite'));

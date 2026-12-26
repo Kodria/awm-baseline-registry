@@ -47,7 +47,7 @@ const producer = [
 ];
 const admission = [
   'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.',
-  'Add `--verify-sensors` once per plan execution, to the first admission before the first dispatch; an earlier handoff admission of the same HEAD counts. Every later admission (resume, role dispatch, transition) omits it and launches no sensor or test; every other admission condition still applies to each one.',
+  'Add `--verify-sensors` to the first admission before the first dispatch. Keep the flag on every admission until one with it has returned `admitted` for this execution; only then omit it. If you cannot show that it did, keep it. A handoff admission of the same HEAD that returned `admitted` with it counts. An admission without the flag launches no sensor or test; every other admission condition still applies to each one.',
   'After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA\'s last full run and launch no sensor or test.',
   'Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.',
   '`migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.',
@@ -567,8 +567,9 @@ test('EJE-07: sensors run at the first admission only, never on resume, dispatch
   for (const mutated of [
     text.replace('--require-current --json` before first dispatch', '--require-current --verify-sensors --json` before first dispatch'),
     `${text}\n- On every resume, add \`--verify-sensors\`.\n`,
-    text.replace('once per plan execution, to the first admission before the first dispatch', 'to every admission'),
-    text.replace('omits it and launches no sensor or test', 'repeats it'),
+    text.replace('until one with it has returned `admitted`', 'until one with it has run'),
+    text.replace('If you cannot show that it did, keep it.', 'A retry or resume omits it.'),
+    text.replace('only then omit it', 'omit it after the first attempt'),
   ]) {
     assert.notEqual(mutated, text);
     assert.throws(() => assertVerifyOnce(mutated), /only the once-per-execution clause/);
