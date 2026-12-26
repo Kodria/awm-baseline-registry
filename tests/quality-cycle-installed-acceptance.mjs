@@ -63,7 +63,7 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     for (const dir of [home, claude, registry, repo]) mkdirSync(dir, { recursive: true });
     const env = { ...process.env, HOME: home, USERPROFILE: home, AWM_HOME: awmHome, CLAUDE_CONFIG_DIR: claude, AWM_NO_UPDATE_CHECK: '1',
       GIT_CONFIG_GLOBAL: path.join(sandbox, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
-    for (const name of ['CLAUDE_CODE_SESSION_ID', 'CURSOR_VERSION', 'CURSOR_PROJECT_DIR', 'CLAUDE_PROJECT_DIR', 'AWM_RUN_ID']) delete env[name];
+    for (const name of ['CLAUDE_CODE_SESSION_ID', 'CURSOR_VERSION', 'CURSOR_PROJECT_DIR', 'CLAUDE_PROJECT_DIR', 'AWM_RUN_ID', 'GIT_DIR', 'GIT_WORK_TREE', 'CODEX_HOME']) delete env[name];
     writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = fixture\n\temail = fixture@example.invalid\n[init]\n\tdefaultBranch = main\n');
 
     const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
@@ -251,7 +251,9 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     // A round without a result, or with an open finding in any track, never seals.
     const unanswered = review('specification');
     answer(unanswered.prompt, null, { transcript: null });
-    assert.equal(seal().status, 'rejected', 'presence without a result satisfies no review');
+    const unansweredSeal = seal();
+    assert.equal(unansweredSeal.status, 'rejected', 'presence without a result satisfies no review');
+    assert.ok(unansweredSeal.reasons.includes('verdict-pending'), JSON.stringify(unansweredSeal));
     approve('specification');
     approve('code-quality');
     for (const [defect, role] of [['integration', 'code-quality'], ['security', 'quality-lens'], ['wrong behaviour required by the plan', 'fidelity']]) {

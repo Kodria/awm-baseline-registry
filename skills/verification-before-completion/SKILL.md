@@ -170,11 +170,11 @@ If the repo has `.awm/sensors.json`, "done" requires sensor evidence in addition
 **Before claiming done:**
 
 ```bash
-awm sensors run --slice   # the `test` sensor is scoped (`closureOnly: true`), or there is none
+awm sensors run --slice   # every test-running sensor is scoped (`closureOnly: true`), or there is none
 awm sensors run --fast    # otherwise
 ```
 
-**Phase gate (RF-5):** for task/slice DONE and each correction round, run the declared and affected tests plus `awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`. `--fast` runs lint/typecheck/format and skips test, security and depcheck; `--slice` skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`, and runs an unscoped `test` whole. WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--slow` (skips lint/typecheck) as the DONE gate. With no `fast` sensor under `--fast`, the tests are the gate. For QA closure, docs Step 5, finishing / Change Record, and any claim of full-gate evidence, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice`, `--fast` or `--no-cache` as closure evidence.
+**Phase gate (RF-5):** for task/slice DONE and each correction round, run the declared and affected tests plus `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`. `--fast` runs lint/typecheck/format and skips test, security and depcheck; `--slice` skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`, and runs an unscoped test sensor whole. WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--slow` (skips lint/typecheck) as the DONE gate. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate. For QA closure, docs Step 5, finishing / Change Record, and any claim of full-gate evidence, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice`, `--fast` or `--no-cache` as closure evidence.
 
 **Lee el veredicto, no el exit code.** `awm sensors run` emite JSON con un campo `overall`:
 - `overall: "pass"` → sensores corrieron, sin hallazgos nuevos. Verde.
@@ -188,8 +188,8 @@ awm sensors run --fast    # otherwise
 
 ### Non-pass is a stop, not an advisory
 
-`fail`, `not_certified`, and `skipped` are all non-pass verdicts. Continue only when
-`overall: pass`. For any non-pass, invoke `systematic-debugging`; do not mark the task or
+`fail`, `not_certified`, and `skipped` are all non-pass verdicts. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
+Continue only when `overall: pass`. For any non-pass, invoke `systematic-debugging`; do not mark the task or
 commit complete and do not advance toward review, QA, retro, or PR. Preserve the distinct JSON
 verdict in the report instead of collapsing it into a generic failure.
 

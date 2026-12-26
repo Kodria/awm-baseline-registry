@@ -181,7 +181,7 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
   pin(cycle, '## Full suite frequency', '\n## ', [
     "Round gate, for each implementation or correction round and for slice DONE: the slice's declared tests, the affected tests and one sensor command. Do not run the full suite.",
     'That command is `awm sensors run --slice` only when',
-    'A `sliceCommand` without `closureOnly` does not scope `test`: `--slice` still runs all of it.',
+    'A `sliceCommand` without `closureOnly` does not scope it: `--slice` still runs all of it.',
     'Trade-off: security, depcheck and the whole suite wait for the full no-flag `awm sensors run` on the candidate, still mandatory before anything closes. Neither `--slice` nor `--fast` is closure evidence.',
     'Run the full suite once, on the candidate that will be sealed or QA\'d. Repeat it only if that candidate changes.',
     'A change to code shared between slices brings the full suite forward; the report names that cause.',
@@ -204,7 +204,7 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
     pin(file, '## Full suite frequency', '\n## ', ['the full suite once, on the candidate that is sealed or QA\'d.']);
   }
   // The per-round sensor command: --slice only with a scoped test sensor, --fast otherwise.
-  const choice = "`awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`";
+  const choice = "`awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`";
   for (const [file, from, to] of [
     [cycle, '## Full suite frequency', '\n## '],
     [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
@@ -223,6 +223,21 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
     assert.deepEqual(fullSuiteOrders(text), [], `${file} asks for the full suite`);
     assert.equal(fullSuiteOrders(`${text}\n\nAfter each fix, run the full suite.`).length, 1, `${file}: the detector is live`);
   }
+});
+
+test('EJE-07: --fast with no fast sensor is expected wherever skipped is otherwise a stop', () => {
+  const expected = 'Exception: under `--fast`, `overall: skipped` with an empty `sensors` list and no `invalidEntries` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.';
+  for (const [file, from, to] of [
+    [cycle, '## Full suite frequency', '\n## '],
+    [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
+    [`${sdd}code-quality-reviewer-prompt.md`, 'When `.awm/sensors.json` exists', '**Code reviewer returns'],
+    [`${sdd}SKILL.md`, 'If the repo has `.awm/sensors.json`, a task is', '\n'],
+    [`${sdd}SKILL.md`, '1. **In the implementer prompt:** before', '\n2. '],
+    [`${sdd}SKILL.md`, '2. **At the controller, before marking the task complete:** after the code quality', '\n\n'],
+    ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
+    ['skills/verification-before-completion/SKILL.md', '**Phase gate (RF-5):**', '\n'],
+    ['skills/verification-before-completion/SKILL.md', '### Non-pass is a stop, not an advisory', 'For a timeout'],
+  ]) pin(file, from, to, [expected]);
 });
 
 test('EJE-07: no skill orders the full suite, wherever it says it', () => {

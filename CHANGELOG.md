@@ -6,8 +6,9 @@ Newest entry on top; append new releases directly below this line.
 
 - With any CLI: the full suite runs once, on the candidate that is sealed or QA'd (a CI run of
   the same commit counts). Each implementation or correction round, and slice DONE, run declared
-  and affected tests plus `awm sensors run --slice` only when the `test` sensor is scoped
-  (`closureOnly`) or absent, otherwise `--fast`; a change to shared code brings the suite forward.
+  and affected tests plus `awm sensors run --slice` only when every sensor running the test suite
+  is scoped (`closureOnly`) or none exists, otherwise `--fast` (where `skipped` with no `fast`
+  sensor is expected); a change to shared code brings the suite forward.
 - Trade-off: security, depcheck and the whole suite run only in the full no-flag gate on the
   candidate, which stays mandatory before anything closes.
 - General review owns integration and performance, with a measured count for repeated
