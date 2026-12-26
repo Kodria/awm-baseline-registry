@@ -1,6 +1,6 @@
 ---
 name: subagent-driven-development
-version: "2.8.3"
+version: "2.8.4"
 license: Apache-2.0
 description: Use when executing implementation plans with independent tasks in the current session
 ---

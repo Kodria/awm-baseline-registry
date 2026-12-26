@@ -2,6 +2,15 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## fix(process): declared limit inside every QA requirement — 2026-12-26
+
+- QA's full gate, completion gate and Iron Law name the declared limit as a third alternative.
+- Direct round-gate commands are compared with `slice-start-sha` to tell new findings apart.
+- The sensor declaration is the owner's; the agent never adds or changes it to pass a gate.
+
+Versions: post-implementation-qa 2.6.3, subagent-driven-development 2.8.4,
+verification-before-completion 1.9.2. Bundle `dev` stays 4.17.0.
+
 ## fix(process): audit of the quality flow — 2026-12-26
 
 - Quality run: each QA panel name maps to a CLI role and lens (Reservation names in

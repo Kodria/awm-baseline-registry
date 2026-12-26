@@ -428,9 +428,17 @@ test('R87-4: a declared limited close is a path, not a stop, and nothing else is
     [`${sdd}code-quality-reviewer-prompt.md`, 'When `.awm/sensors.json` exists', '**Code reviewer returns'],
     [`${sdd}SKILL.md`, 'If the repo has `.awm/sensors.json`, a task is', '\n'],
     ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
-    [qa, '### Step 6: Completion gate', '\n### '],
-    [qa, '## Iron Law', '\n## '],
   ]) pin(file, from, to, [limitedPointer]);
+  // Inside each QA requirement, not beside it: a separate note leaves the requirement still blocking.
+  const third = 'or a committed `opt-out` or `native-gate` declaration limits the close (quote its mode and reason, never a pass: verification-before-completion, Declared limited close)';
+  pin(qa, '**Full gate (RF-5.3', '\n\n', [`with \`overall: pass\` on the current candidate, or registry-content closure under R8, ${third}.`]);
+  pin(qa, '### Step 6: Completion gate', '\n### ', [`is eligible exclusively under the linked R8 policy, ${third}`]);
+  pin(qa, '## Iron Law', '\n## ', [`registry-content closure eligibility, ${third}`]);
+  pin(verification, '### Declared limited close', '\n## ', [
+    'The declaration is the owner\'s decision: never add or change it to get past a gate, and report one that this branch introduced.']);
+  pin(cycle, '## Full suite frequency', '\n## ', [
+    'Direct commands have no ratchet baseline: a finding is new only when the same command at `slice-start-sha` (in a scratch worktree) does not report it.',
+    'so that `--slice` can be used']);
   pin(quality, '## Review, cleanup and seal', '\n## ', ['With a declared limit (`opt-out` or `native-gate`), run no sensor: seal directly and the approval is `limited`.']);
 });
 

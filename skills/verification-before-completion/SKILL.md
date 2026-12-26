@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-version: "1.9.1"
+version: "1.9.2"
 license: Apache-2.0
 description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
 ---
@@ -225,6 +225,7 @@ declares no AWM sensors. That is a limit, not a failure, and delivery continues 
   A quality run seals it as `limited`.
 - Still blocking: an invalid or uncommitted declaration, a missing mandatory receipt, or an applicable sensor that fails.
   A missing manifest is not a declaration.
+- The declaration is the owner's decision: never add or change it to get past a gate, and report one that this branch introduced.
 - Registry content closes only under R8 (below), with its release evidence.
 
 ## Review-cycle control
