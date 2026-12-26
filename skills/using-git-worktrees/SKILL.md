@@ -115,7 +115,7 @@ cd "$path"
 
 ## Step 2: Transfer the Quality Run
 
-WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md` and bind the open run to the workspace you will use (new, existing or current) before changing anything.
+WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` and bind the open run to the workspace you will use (new, existing or current) before changing anything.
 
 ## Step 3: Project Setup
 

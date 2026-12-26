@@ -213,8 +213,8 @@ test('RED semantic mutations remove each exact normative rule and every consumer
 const cycleRef = 'skills/development-process/references/quality-cycle.md';
 const cycleClauses = {
   '## Availability': [
-    'This file applies only when `awm --help` lists a `cycle` command.',
-    '`awm cycle --help` exits 0 even without it, so that exit code proves nothing.',
+    'This file applies only when `awm help cycle` exits 0.',
+    'Neither `awm cycle --help`, which exits 0 on any CLI, nor the word "cycle" in `awm --help` proves it.',
     'Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.',
   ],
   '## Entry check': [
@@ -231,6 +231,11 @@ const cycleClauses = {
   '## Bind the workspace': [
     'awm cycle bind --run <id> --worktree <root>',
     'Bind before the first change, also when you stay in the current checkout.',
+    '`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.',
+  ],
+  '## Write policy': [
+    '`awm cycle policy propose --file <path>` writes nothing and prints the approval digest.',
+    'Run `awm cycle policy accept --file <path> --approve <digest>` only with the owner\'s explicit approval of that exact content, before QA.',
   ],
 };
 function assertCycleReference(text) {
@@ -244,7 +249,7 @@ test('ENT-01: the quality cycle condition and its entry rules live in one shared
   }
 });
 
-const gate = 'WHEN `awm --help` lists `cycle`, ';
+const gate = 'WHEN `awm help cycle` exits 0, ';
 const entries = [
   ['development-process', '## Harness Preflight (advisory at entry)', 'references/quality-cycle.md'],
   ['brainstorming', '## Hard Gate', '../development-process/references/quality-cycle.md'],

@@ -13,7 +13,7 @@ Do NOT begin implementation until the design is approved. Ask one question at a 
 Every behavior change receives a scaled design: short for simple work, detailed for
 complex work, but never exempt from design approval.
 A voice or dictated entry changes nothing: keep the conversation, offer the alternatives and obtain explicit approval before any execution.
-WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md` before the first question.
+WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` before the first question.
 
 IF a candidate `awm: product-brief` is present, read
 `references/brief-preload.md` before asking any question.

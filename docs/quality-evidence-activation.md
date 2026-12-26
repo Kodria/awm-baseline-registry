@@ -12,14 +12,14 @@ aprobación del dueño. Hacerlo en un PR propio, sin deducir ningún valor de `l
 
 Fijar primero `V`, la versión publicada exacta, y comprobarla en un entorno aislado
 (`HOME`, `USERPROFILE` y `AWM_HOME` temporales): `npm i --prefix <tmp> agentic-workflow-manager@V`,
-y `<tmp>/node_modules/.bin/awm --help` debe listar `cycle`.
+y `<tmp>/node_modules/.bin/awm help cycle` debe salir 0 (en 9.24.3 sale 1).
 
 | Archivo y campo | Valor | Cómo se obtiene |
 |---|---|---|
 | `cli-certification.json` `certifiedCli.version` | `V` | La versión comprobada arriba |
 | `cli-certification.json` `certifiedCli.sourceSha` | SHA de 40 caracteres | `npm view agentic-workflow-manager@V gitHead` (así coincide el par 9.23.0 vigente) |
 | `cli-certification.json` `certifiedCli.protocolDigest` | sha256 | Campo `protocolDigest` de `awm model-policy contract --json` con el binario instalado |
-| `awm-registry.json` `minCliVersion` | primera versión publicada con `cycle` | `npm view agentic-workflow-manager versions` y la comprobación de `--help` |
+| `awm-registry.json` `minCliVersion` | primera versión publicada con `cycle` | `npm view agentic-workflow-manager versions` y la comprobación de `awm help cycle` |
 | `awm-registry.json` `protocols` | `["quality-evidence/v1"]` | Literal |
 
 `negativeControls` no cambia: ambos deben seguir por debajo del nuevo mínimo.
@@ -38,6 +38,6 @@ debe devolver `protocol: "quality-evidence/v1"` y `flow.state: "selected"`.
 
 ## Pendiente del dueño, fuera de este PR
 
-- `awm cycle policy propose` y, solo con aprobación del contenido exacto, `awm cycle policy accept`
-  (crea `docs/awm/workflow.json`). Los `SKILL.md` se declaran ahí como técnicos.
+- `awm cycle policy propose --file <path>` y, solo con aprobación del contenido exacto,
+  `awm cycle policy accept --file <path> --approve <digest>` (crea `docs/awm/workflow.json`). Los `SKILL.md` se declaran ahí como técnicos.
 - Sensores de este repo: siguen en opt-out; no es un pass.

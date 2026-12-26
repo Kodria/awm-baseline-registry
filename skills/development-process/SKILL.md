@@ -28,7 +28,7 @@ continue: this entry check is advisory, not blocking, performs no writes; do not
 once and continue. At unattended handoff, `writing-plans` reruns strict currentness as the
 authoritative blocking gate.
 
-WHEN `awm --help` lists `cycle`, read `references/quality-cycle.md` and apply it before routing; otherwise nothing changes.
+WHEN `awm help cycle` exits 0, read `references/quality-cycle.md` and apply it before routing; otherwise nothing changes.
 
 WHEN an active plan exists, require compact admission, then read `references/execution-mode.md` before routing. If unavailable, report the limitation and stop; never bypass or route without it. Filename/checkbox/marker state never authorizes dispatch.
 WHEN UI is pending or a plan declares `**Design artifacts:**`, read `references/frontend-handoff.md` and apply its blocking bundle gate.

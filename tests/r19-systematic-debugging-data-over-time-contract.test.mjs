@@ -191,8 +191,16 @@ test('ENT-01: the plan route and the direct TDD route stay distinct', () => {
 });
 
 test('ENT-01: debugging loads the shared quality reference only when the CLI has cycle', () => {
-  const trigger = 'WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md`';
+  const trigger = 'WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md`';
   const body = section(read(SKILL), ROUTE_INDEX);
   assert.ok(body.includes(trigger), 'Route Index must gate the quality reference');
   assert.doesNotMatch(read(SKILL), /awm cycle /, 'cycle verbs live in the shared reference');
+});
+
+test('ENT-01: invoked debugging returns to its caller instead of starting the lifecycle', () => {
+  const clause = 'The rows after `tdd` apply only when debugging is the standalone entry. When another skill invoked it, return to that caller after `tdd`: do not start QA, docs or finishing from here.';
+  const check = (text) => assert.ok(section(text, ROUTE_INDEX).includes(clause), 'Route Index must bound the rows after tdd');
+  const text = read(SKILL);
+  check(text);
+  assert.throws(() => check(mutated(text, clause, '')), /bound the rows after tdd/);
 });

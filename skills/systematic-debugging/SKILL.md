@@ -49,6 +49,7 @@ Use for ANY technical issue:
 
 A diagnosis without a correction ends at `diagnose`. A correction always goes through TDD: with a plan
 (non-trivial fix) or directly (straightforward fix). Decide `plan.required` before writing any plan.
+The rows after `tdd` apply only when debugging is the standalone entry. When another skill invoked it, return to that caller after `tdd`: do not start QA, docs or finishing from here.
 
 | Instructions | Step | After |
 |---|---|---|
@@ -60,7 +61,7 @@ A diagnosis without a correction ends at `diagnose`. A correction always goes th
 | Phase 5: `harness-retro` on a second occurrence | `retro` | `qa`, `docs` |
 | `finishing-a-development-branch`, when the branch is delivered | `finishing` | `qa`, `docs`, `retro` |
 
-WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md` before Phase 1; otherwise nothing changes.
+WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` before Phase 1; otherwise nothing changes.
 
 <!-- AWM:FLOW v1 -->
 ```json

@@ -2,8 +2,8 @@
 
 ## Availability
 
-This file applies only when `awm --help` lists a `cycle` command.
-`awm cycle --help` exits 0 even without it, so that exit code proves nothing.
+This file applies only when `awm help cycle` exits 0.
+Neither `awm cycle --help`, which exits 0 on any CLI, nor the word "cycle" in `awm --help` proves it.
 Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.
 
 ## Entry check
@@ -36,6 +36,7 @@ awm cycle bind --run <id> --worktree <root>
 
 then `awm cycle resume --run <id>` from `<root>`. Bind before the first change, also when you stay in the current checkout.
 The starting checkout keeps no second copy of the run.
+`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.
 
 ## Record route facts
 
@@ -50,5 +51,6 @@ recorded stays unknown. A declaration can add obligations, never remove them.
 
 ## Write policy
 
-`awm cycle policy propose` writes nothing. Run `awm cycle policy accept` only with the owner's explicit
-approval of that exact content, before QA. Without it, no guide is writable after QA.
+`awm cycle policy propose --file <path>` writes nothing and prints the approval digest.
+Run `awm cycle policy accept --file <path> --approve <digest>` only with the owner's explicit approval of that exact content, before QA.
+Without it, no guide is writable after QA.
