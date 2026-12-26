@@ -73,6 +73,8 @@ jobs:
           node scripts/cli-certification.mjs --assert-floor "$AWM_CERTIFIED_CLI_VERSION"
           npm install --global "agentic-workflow-manager@$AWM_CERTIFIED_CLI_VERSION"
           echo "AWM_INSTALLED_CLI_VERSION=$AWM_CERTIFIED_CLI_VERSION" >> "$GITHUB_ENV"
+      # The quality plan itself, from the registry root: a source locator that moved fails here.
+      - run: awm plan validate docs/plans/2026-12-23-quality-evidence-skills-plan.md --require-dispatch-mode --json
       - run: node tests/r11-process-lifecycle-cli-acceptance.mjs
       - run: node tests/r15-compact-slices-contract.test.mjs
       - run: node tests/r16-compact-only-contract.test.mjs

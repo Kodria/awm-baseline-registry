@@ -79,7 +79,7 @@ Exigir `AWM_INSTALLED_CLI_VERSION` fijada por la instalación del par, binario a
 |---|---|---|---|
 | [R1](#slice-r1) | Rutas, arranque y alternativas de depuración | `full-context` | ENT-01 |
 | [R2](#slice-r2) | Diseño verificable y pruebas proporcionadas | `bounded` | DIS-01, DIS-02, PLN-03 |
-| [R3](#slice-r3) | TDD y revisión independiente de alcance preciso | `full-context` | EJE-03, EJE-04, QA-01, QA-02, QA-03, VAL-10, PEN-03 |
+| [R3](#slice-r3) | TDD y revisión independiente de alcance preciso | `full-context` | EJE-03, EJE-04, EJE-07, QA-01, QA-02, QA-03, VAL-10, PEN-03 |
 | [R4](#slice-r4) | Documentación, retro y cierre sin recertificación | `full-context` | DOC-01, DOC-02, RET-05 |
 
 ## Contrato compacto
@@ -101,7 +101,7 @@ Exigir `AWM_INSTALLED_CLI_VERSION` fijada por la instalación del par, binario a
     {"id":"SRC-BIND","path":"skills/using-git-worktrees/SKILL.md","locator":"# Using Git Worktrees","fact":"El controlador distingue el checkout inicial del destino ya aislado."},
     {"id":"SRC-INSTALLED","path":"tests/r16-compact-only-cli-acceptance.mjs","locator":"runInstalledAdmissionAcceptance","fact":"Ampliar la prueba instalada que usa el CLI real y el control negativo compatible."},
     {"id":"SRC-CI","path":".github/workflows/validate.yml","locator":"Install the certified CLI under test","fact":"Tras la instalación y el control negativo, exigir CMD-INSTALLED con la pareja certificada."},
-    {"id":"SRC-STITCH","path":"skills/finishing-a-development-branch/SKILL.md","locator":"retire Stitch design artifacts","fact":"El retiro vigente está en finishing. Trasladarlo a QA antes de congelar."}
+    {"id":"SRC-STITCH","path":"skills/post-implementation-qa/SKILL.md","locator":"retire Stitch design artifacts","fact":"El retiro vigente está en QA, antes de congelar el candidato; finishing no borra esos artefactos."}
   ],
   "commands": [
     {"id":"CMD-R16","program":"npm","args":["run","test:compact-only"],"covers":["ENT-01","DIS-01","PLN-03","VAL-10","RET-05"]},
