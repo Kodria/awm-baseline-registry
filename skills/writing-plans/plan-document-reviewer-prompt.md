@@ -35,7 +35,7 @@ Dispatch a general-purpose subagent:
     | Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |
     | Efficiency evidence | Reject an efficiency/non-inferiority claim based on structural evidence alone |
 
-    (If the spec intentionally has no `## Requirements` section — a trivial one-file diff per the tier guardrail — the three rows above do not apply; do not flag their absence.)
+    (If the spec intentionally has no `## Requirements` section — a trivial one-file diff per the tier guardrail — the Requirement tags, Traceability and Orphans rows do not apply; do not flag their absence.)
 
     ## Calibration
 

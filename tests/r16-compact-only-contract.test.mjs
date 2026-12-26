@@ -408,12 +408,20 @@ test('PLN-03: false positive — a constant assertion with the right ID and comm
     '| Proof discrimination | Contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Reject a constant or tautological assertion even when its ID and command are valid, and a defect proof that does not separate before from after |',
   ]);
   pinClauses(reviewerPrompt, '## Calibration', ['a proof that cannot fail on the defect']);
+  // The Self-Review is the step the workflow actually reaches; the prompt above is not dispatched by any skill.
+  pinClauses('skills/writing-plans/SKILL.md', '## Self-Review', [
+    '**5. Proof discrimination:** contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Replace a constant or tautological proof even when its ID and command are valid, and a defect proof that does not separate before from after.',
+  ]);
+  pinClauses(authoringRef, '# Compact authoring v1', [
+    'Whether a proof catches the defect is judged in the `writing-plans` Self-Review, not by the CLI.',
+  ]);
+  assert.ok(read(reviewerPrompt).includes('the Requirement tags, Traceability and Orphans rows do not apply'), 'the tier exemption names its rows');
   pinClauses(authoringRef, '## Requirements and proofs', [
     'Choose the shortest case that fails because of the regression. Reuse coverage that already does; justify any costly walkthrough.',
     'Declare each source once in the manifest; slices cite its ID.',
   ]);
   pinClauses(authoringRef, '## Not a proof', [
-    'This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the plan reviewer rejects it.',
+    'This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the Self-Review rejects it.',
   ]);
   // The tautology differs from the useful proof only in the failure it claims: shape cannot tell them apart.
   const useful = exampleLines('private-transformation').find((line) => line.startsWith('Prueba |')).split(' | ');

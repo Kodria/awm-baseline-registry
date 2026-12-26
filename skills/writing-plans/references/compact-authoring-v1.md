@@ -2,7 +2,7 @@
 
 Join requirement, risk and proof in one authoring decision. Write the lines below with any CLI version:
 one without this check reads them as prose, one with it checks shape and cross-references only.
-Whether a proof catches the defect stays with the plan reviewer. Unmarked historical plans stay readable.
+Whether a proof catches the defect is judged in the `writing-plans` Self-Review, not by the CLI. Unmarked historical plans stay readable.
 
 ## Mark and lines
 
@@ -39,4 +39,4 @@ Prueba | RF-2.1 | the dashboard importer drops the row because the report has no
 Prueba | RF-1.1 | the normalizer returns a string | CMD-TEST
 ```
 
-This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the plan reviewer rejects it.
+This has a valid shape, ID and command, and passes with and without the defect. A constant assertion does not cover it: the Self-Review rejects it.
