@@ -2,6 +2,18 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## feat(process): quality cycle entry routes and flow indexes (R1, inactive) — 2026-12-26
+
+- `development-process` 2.2.0 and `systematic-debugging` 1.3.0 carry an
+  `AWM:FLOW v1` index tied to their routing tables; the direct TDD route stays
+  distinct from the planned one.
+- New `development-process/references/quality-cycle.md`: the only condition for
+  `awm cycle`. Without that command the flow is unchanged.
+- `brainstorming` 1.5.0, `writing-plans` 2.5.0, `using-git-worktrees` 1.1.0:
+  reach that reference at entry and workspace hand-off.
+- Bundle `dev` 4.16.0→4.17.0. The protocol is not activated; see
+  `docs/quality-evidence-activation.md`.
+
 ## feat(process): QA worktree mutations, severity rubric, verify-cmd-source — 2026-10-20
 
 - `post-implementation-qa` 2.3.0: `deep-review-prompt.md` adds a severity rubric

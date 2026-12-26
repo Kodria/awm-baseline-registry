@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-version: "1.2.0"
+version: "1.3.0"
 license: Apache-2.0
 description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
 ---
@@ -44,6 +44,37 @@ Use for ANY technical issue:
 - Issue seems simple (simple bugs have root causes too)
 - You're in a hurry (rushing guarantees rework)
 - Manager wants it fixed NOW (systematic is faster than thrashing)
+
+## Route Index
+
+A diagnosis without a correction ends at `diagnose`. A correction always goes through TDD: with a plan
+(non-trivial fix) or directly (straightforward fix). Decide `plan.required` before writing any plan.
+
+| Instructions | Step | After |
+|---|---|---|
+| Phase 1, Phase 2, Phase 3: root cause | `diagnose` | |
+| `brainstorming` then `writing-plans`, when the fix is not trivial | `write-plan` | `diagnose` |
+| Phase 4: failing test, one fix | `tdd` | `diagnose`, `write-plan` |
+| `post-implementation-qa` | `qa` | `tdd` |
+| `post-implementation-docs`, when documentation is stale | `docs` | `qa` |
+| Phase 5: `harness-retro` on a second occurrence | `retro` | `qa`, `docs` |
+| `finishing-a-development-branch`, when the branch is delivered | `finishing` | `qa`, `docs`, `retro` |
+
+WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md` before Phase 1; otherwise nothing changes.
+
+<!-- AWM:FLOW v1 -->
+```json
+{"flowId":"systematic-debugging","revision":2,"steps":[
+  {"id":"diagnose","phase":"debugging","after":[],"alternatives":["write-plan","tdd"],"repeat":"once","when":"always","kind":"required"},
+  {"id":"write-plan","phase":"planning","after":["diagnose"],"alternatives":["tdd"],"repeat":"once","when":{"all":["change.required","plan.required"]},"kind":"conditional"},
+  {"id":"tdd","phase":"execution","after":["diagnose","write-plan"],"alternatives":[],"repeat":"round","when":"change.required","kind":"conditional"},
+  {"id":"qa","phase":"qa","after":["tdd"],"alternatives":[],"repeat":"round","when":"change.required","kind":"conditional"},
+  {"id":"docs","phase":"docs","after":["qa"],"alternatives":[],"repeat":"once","when":{"all":["change.required","docs.required"]},"kind":"conditional"},
+  {"id":"retro","phase":"retro","after":["qa","docs"],"alternatives":[],"repeat":"once","when":{"all":["change.required","retro.required"]},"kind":"conditional"},
+  {"id":"finishing","phase":"close","after":["qa","docs","retro"],"alternatives":[],"repeat":"once","when":{"all":["change.required","delivery.integrate"]},"kind":"conditional"}
+]}
+```
+<!-- /AWM:FLOW -->
 
 ## The Four Phases
 

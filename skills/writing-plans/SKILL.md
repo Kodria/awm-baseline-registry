@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-version: "2.4.0"
+version: "2.5.0"
 license: Apache-2.0
 description: Use when you have a spec or requirements for a multi-step task, before touching code
 ---
@@ -24,6 +24,8 @@ Assume they are a skilled developer, but know almost nothing about our toolset o
 
 **Save plans to:** `docs/plans/YYYY-MM-DD-<feature-name>.md`
 - (User preferences for plan location override this default)
+
+WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md` before authoring (entry check, one run per piece of work).
 
 ## Scope Check
 

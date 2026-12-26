@@ -4,6 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { compareSemver } from '../scripts/semver.mjs';
+import { assertTableMatchesFlow, flowBlock, stepsWith } from './flow-block.mjs';
 
 // R5 (S1) smoke + R1–R4 (S2) content asserts for #80.
 
@@ -144,4 +145,54 @@ test('R3: differing recomputed outcome is a code defect candidate', () => {
 test('R4: systematic-debugging frontmatter version is at least 1.2.0', () => {
   const ver = frontmatterVersion(read(SKILL));
   assert.ok(compareSemver(ver, '1.2.0') >= 0, `version ${ver} must be >= 1.2.0`);
+});
+
+const ROUTE_INDEX = '## Route Index';
+
+// Every `Phase N` heading of the instructions must be claimed by a row of the index table.
+function assertPhasesIndexed(text) {
+  const claimed = section(text, ROUTE_INDEX).split('\n').filter((line) => line.startsWith('|')).join('\n');
+  const phases = [...text.matchAll(/^#{2,3} Phase (\d+)/gm)].map((match) => match[1]);
+  assert.ok(phases.length >= 5, 'phase headings');
+  for (const n of phases) assert.match(claimed, new RegExp(`Phase[^|]*\\b${n}\\b`), `Phase ${n} is not in the Route Index`);
+}
+
+function assertDebugRoutes(flow) {
+  const diagnosisOnly = stepsWith(flow, { 'change.required': false }, true);
+  const direct = { 'change.required': true, 'plan.required': false };
+  const planned = { 'change.required': true, 'plan.required': true };
+  assert.deepEqual(diagnosisOnly, ['diagnose'], 'a diagnosis without a change implements nothing');
+  assert.equal(stepsWith(flow, direct, false).includes('write-plan'), true, 'the direct TDD route requires no plan');
+  assert.equal(stepsWith(flow, direct, true).includes('tdd'), true);
+  assert.equal(stepsWith(flow, planned, true).includes('tdd'), true);
+  assert.equal(stepsWith(flow, planned, true).includes('write-plan'), true);
+  assert.equal(stepsWith(flow, { 'change.required': true, 'plan.required': true, 'plan.present': false }, true).includes('tdd'), true,
+    'an omitted required plan keeps the TDD obligation');
+  assert.ok(stepsWith(flow, direct, true).includes('qa'), 'a delivered correction still asks for QA');
+  assert.equal(stepsWith(flow, {}, 'unknown').includes('tdd'), true, 'an unobserved condition stays unknown');
+}
+
+test('ENT-01: the debugging flow index matches the Route Index table and every phase', () => {
+  const text = read(SKILL);
+  const flow = flowBlock(text);
+  assert.equal(flow.flowId, 'systematic-debugging');
+  assert.equal(flow.revision, 2);
+  assertTableMatchesFlow(text);
+  assertPhasesIndexed(text);
+  assert.throws(() => assertTableMatchesFlow(mutated(text, '"after":["diagnose","write-plan"]', '"after":["diagnose"]')), /edges of tdd/);
+  assert.throws(() => assertPhasesIndexed(mutated(text, ROUTE_INDEX, `### Phase 6: Extra\n\n${ROUTE_INDEX}`)), /Phase 6 is not in the Route Index/);
+});
+
+test('ENT-01: the plan route and the direct TDD route stay distinct', () => {
+  const text = read(SKILL);
+  assertDebugRoutes(flowBlock(text));
+  const forced = mutated(text, '"repeat":"round","when":"change.required"', '"repeat":"round","when":{"all":["change.required","plan.required"]}');
+  assert.throws(() => assertDebugRoutes(flowBlock(forced)));
+});
+
+test('ENT-01: debugging loads the shared quality reference only when the CLI has cycle', () => {
+  const trigger = 'WHEN `awm --help` lists `cycle`, read `../development-process/references/quality-cycle.md`';
+  const body = section(read(SKILL), ROUTE_INDEX);
+  assert.ok(body.includes(trigger), 'Route Index must gate the quality reference');
+  assert.doesNotMatch(read(SKILL), /awm cycle /, 'cycle verbs live in the shared reference');
 });

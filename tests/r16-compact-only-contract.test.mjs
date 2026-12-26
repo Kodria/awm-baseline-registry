@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as installedAcceptance from './installed-admission-acceptance.mjs';
 import { compareSemver } from '../scripts/semver.mjs';
+import { assertTableMatchesFlow, flowBlock } from './flow-block.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(path.join(root, file), 'utf8');
@@ -206,4 +207,83 @@ test('RED semantic mutations remove each exact normative rule and every consumer
     const rule = 'Apply it exactly; only `admitted` for the current plan identity may continue.';
     assert.throws(() => requireClauses(text.replace(rule, ''), '## Compact admission — BLOCKING', [rule]), /missing normative clause/, name);
   }
+});
+
+// R1 (quality evidence): entry routes and the one shared condition for the quality cycle.
+const cycleRef = 'skills/development-process/references/quality-cycle.md';
+const cycleClauses = {
+  '## Availability': [
+    'This file applies only when `awm --help` lists a `cycle` command.',
+    '`awm cycle --help` exits 0 even without it, so that exit code proves nothing.',
+    'Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.',
+  ],
+  '## Entry check': [
+    'At a direct or orchestrated entry run `awm preflight --require-current` once per session; it runs no sensor.',
+    'When its `entry` check reports instructions changed since the session started, ask for a new session before dispatching.',
+    'Rereading the files, your own statement or an earlier receipt does not prove a reload.',
+    'When the entry is only unverified, keep the conversation and the draft, and claim no reload.',
+  ],
+  '## Open once': [
+    '`protocol: null`: no registry negotiates the protocol; stay in historical mode and ignore the `runId`.',
+    '`incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.',
+    'Never open a second run for the same work.',
+  ],
+  '## Bind the workspace': [
+    'awm cycle bind --run <id> --worktree <root>',
+    'Bind before the first change, also when you stay in the current checkout.',
+  ],
+};
+function assertCycleReference(text) {
+  for (const [heading, clauses] of Object.entries(cycleClauses)) requireClauses(text, heading, clauses);
+}
+test('ENT-01: the quality cycle condition and its entry rules live in one shared reference', () => {
+  const text = read(cycleRef);
+  assertCycleReference(text);
+  for (const clauses of Object.values(cycleClauses)) {
+    for (const clause of clauses) assert.throws(() => assertCycleReference(text.replace(clause, '')), /missing normative clause/, clause);
+  }
+});
+
+const gate = 'WHEN `awm --help` lists `cycle`, ';
+const entries = [
+  ['development-process', '## Harness Preflight (advisory at entry)', 'references/quality-cycle.md'],
+  ['brainstorming', '## Hard Gate', '../development-process/references/quality-cycle.md'],
+  ['writing-plans', '## Overview', '../development-process/references/quality-cycle.md'],
+  ['using-git-worktrees', '## Step 2: Transfer the Quality Run', '../development-process/references/quality-cycle.md'],
+];
+test('ENT-01: direct and orchestrated entries reach the shared reference and never call cycle ungated', () => {
+  for (const [name, heading, link] of entries) {
+    const text = read(`skills/${name}/SKILL.md`);
+    const clause = `${gate}read \`${link}\``;
+    requireClauses(text, heading, [clause]);
+    assert.throws(() => requireClauses(text.replace(clause, ''), heading, [clause]), /missing normative clause/, name);
+    assert.doesNotMatch(text, /awm cycle /, `${name}: cycle verbs belong to the shared reference`);
+  }
+});
+
+test('ENT-01: a voice entry keeps the conversation, the alternatives and the approval', () => {
+  const clause = 'A voice or dictated entry changes nothing: keep the conversation, offer the alternatives and obtain explicit approval before any execution.';
+  const text = read('skills/brainstorming/SKILL.md');
+  requireClauses(text, '## Hard Gate', [clause]);
+  assert.throws(() => requireClauses(text.replace(clause, ''), '## Hard Gate', [clause]), /missing normative clause/);
+});
+
+function assertLifecycleIndex(text) {
+  assertTableMatchesFlow(text);
+  const flow = flowBlock(text);
+  assert.equal(flow.flowId, 'development-process');
+  // Every skill the lifecycle table routes to has a step; an added route needs an index entry.
+  const rows = section(text, '## Lifecycle State').split('\n').filter((line) => line.startsWith('|')).slice(2);
+  for (const row of rows) assert.match(row.split('|')[4] ?? '', /`[a-z0-9.-]+`/, `route without step: ${row}`);
+  const step = (id) => flow.steps.find((each) => each.id === id);
+  assert.ok(step('brainstorming'), 'brainstorming stays in the index');
+  for (const id of ['writing-plans', 'execution', 'qa', 'docs', 'retro', 'finishing']) assert.equal(step(id)?.kind, 'required', id);
+}
+test('ENT-01: the development flow index matches the Lifecycle State table', () => {
+  const text = read('skills/development-process/SKILL.md');
+  assertLifecycleIndex(text);
+  assert.throws(() => assertLifecycleIndex(text.replace('"after":["qa"]', '"after":[]')), /edges of docs/);
+  const extra = text.replace('| `awm-retro-complete` | Finishing |', '| Extra | Extra | `extra-skill` | | |\n| `awm-retro-complete` | Finishing |');
+  assert.notEqual(extra, text);
+  assert.throws(() => assertLifecycleIndex(extra));
 });
