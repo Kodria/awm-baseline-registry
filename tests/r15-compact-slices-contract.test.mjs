@@ -390,6 +390,10 @@ test('DIS-02: the authoring reference, design contract and plan review carry the
     for (const line of lines) assert.ok(shown.includes(line), `${heading} must show: ${line}`);
   }
   const rules = [
+    // The Self-Review is the step the workflow reaches; the reviewer prompt is not dispatched by any skill.
+    ['skills/writing-plans/SKILL.md', '## Self-Review', [
+      '**6. Impact:** every slice that changes a contract names its interface, consumers, integrations, dependencies and security, data and robustness risks; a private change justifies the boundary that contains it. Fix any slice that does not.',
+    ]],
     ['skills/writing-plans/references/compact-authoring-v1.md', '## Mark and lines', [
       '- `<!-- AWM:AUTHORING v1 -->` once, alone, outside code fences, in the header.',
       '- Under `#### Surfaces`, exactly one `Impacto | boundary | interface | consumers` line per slice.',

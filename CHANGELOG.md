@@ -10,7 +10,7 @@ Newest entry on top; append new releases directly below this line.
   contract; the plan Self-Review contrasts each proof with the result it claims.
 - With a negotiated protocol only, a new plan declares it (`quality-cycle.md`).
   A planless correction now means no plan for that correction.
-- `writing-plans` 2.6.1, `brainstorming` 1.6.0, `development-process` 2.3.0,
+- `writing-plans` 2.6.2, `brainstorming` 1.6.0, `development-process` 2.3.0,
   `systematic-debugging` 1.3.1. Ships in bundle `dev` 4.17.0.
 
 ## feat(process): quality cycle entry routes and flow indexes (R1, inactive) — 2026-12-26

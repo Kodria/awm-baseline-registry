@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-version: "2.6.1"
+version: "2.6.2"
 license: Apache-2.0
 description: Use when you have a spec or requirements for a multi-step task, before touching code
 ---
@@ -193,6 +193,8 @@ After writing the complete plan, look at the spec with fresh eyes and check the 
 **4. UI task propagation:** Does every task touching a designed screen declare `**Skills:**` and `**Design artifacts:**`? Do the declared artifact paths match the design doc's `## UI Screens` Artifacts column for that screen (not stale/mismatched)? A UI task without them, or with wrong paths, is a plan failure — fix it.
 
 **5. Proof discrimination:** contrast each `Prueba` line with the result its requirement demands: the named case must fail while the defect is present and pass once it is fixed. Replace a constant or tautological proof even when its ID and command are valid, and a defect proof that does not separate before from after.
+
+**6. Impact:** every slice that changes a contract names its interface, consumers, integrations, dependencies and security, data and robustness risks; a private change justifies the boundary that contains it. Fix any slice that does not.
 
 If you find issues, fix them inline. No need to re-review — just fix and move on. If you find a spec requirement with no task, add the task.
 
