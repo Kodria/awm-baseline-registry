@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-version: "1.9.0"
+version: "1.9.1"
 license: Apache-2.0
 description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
 ---
@@ -182,17 +182,17 @@ If the repo has `.awm/sensors.json`, "done" requires sensor evidence in addition
 
 ```bash
 awm sensors run --slice   # every test-running sensor is scoped (`closureOnly: true`), or there is none
-awm sensors run --fast    # otherwise
+awm sensors run --fast    # otherwise; neither when an unscoped test sensor is `fast` (below)
 ```
 
-**Phase gate (RF-5):** for task/slice DONE and each correction round, run the declared and affected tests plus `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`. `--fast` runs lint/typecheck/format and skips test, security and depcheck; `--slice` skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`, and runs an unscoped test sensor whole. WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--slow` (skips lint/typecheck) as the DONE gate. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate. For QA closure and any claim of full-gate evidence before it closes, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice`, `--fast` or `--no-cache` as closure evidence. With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and, when the repo declares sensors, one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
+**Phase gate (RF-5):** for task/slice DONE and each correction round, run the declared and affected tests plus `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`. `--fast` runs lint/typecheck/format and skips test, security and depcheck; `--slice` skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`, and runs an unscoped test sensor whole. Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate. WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--slow` (skips lint/typecheck) as the DONE gate. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate. For QA closure and any claim of full-gate evidence before it closes, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice`, `--fast` or `--no-cache` as closure evidence. With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and, when the repo declares sensors, one no-flag `awm sensors run`. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency.
 
 **Lee el veredicto, no el exit code.** `awm sensors run` emite JSON con un campo `overall`:
 - `overall: "pass"` → sensores corrieron, sin hallazgos nuevos. Verde.
 - `overall: "fail"` → hay hallazgos nuevos o un tool faltante. Bloquea hasta resolver.
-- `overall: "not_certified"` → no `.awm/sensors.json` found in the tree. **NOT a pass.** Declare it explicitly as "no sensors configured — gate not certified". Never report it as "sensors OK".
+- `overall: "not_certified"` → nothing was certified: no `.awm/sensors.json` (`mode: missing`), an invalid one (`mode: invalid`), or a declared `opt-out`/`native-gate`. **NOT a pass.** Report the `mode` and `reason`, say the gate is not certified, and never report it as "sensors OK".
 
-`exit 0` does NOT mean "clean" on its own: `not_certified` also exits 0. The authoritative signal is `overall`.
+A current CLI exits 1 on `not_certified`; older ones exited 0, so `exit 0` does NOT mean "clean" on its own. The authoritative signal is `overall`.
 
 - Exit 0 with `overall: pass` → sensors clean; proceed.
 - Exit 1 with sensor failures → autocorrect using the LLM-formatted errors, re-run sensors, then claim done. The ratchet reports only **new** findings (`newCount`); fix those, not the pre-existing baseline.
@@ -207,10 +207,25 @@ Continue only when `overall: pass`. For any non-pass, invoke `systematic-debuggi
 commit complete and do not advance toward review, QA, retro, or PR. Preserve the distinct JSON
 verdict in the report instead of collapsing it into a generic failure.
 
+The one declaration that does not stop is Declared limited close, below.
+
 For a timeout, first diagnose whether the process is hung or a **healthy progressing process**.
 Only evidence of healthy progress may justify a **finite timeout override**. Record that
 justification in the plan or commit, apply no unbounded override, and require a **conclusive
 rerun with `overall: pass`** before continuing.
+
+### Declared limited close (`opt-out` / `native-gate`)
+
+WHEN the committed `.awm/sensors.json` declares `mode: opt-out` or `native-gate` with its `reason`, the repository
+declares no AWM sensors. That is a limit, not a failure, and delivery continues on the limited path:
+
+- Order no sensor run there. A run launches nothing and answers `not_certified`, exit 1.
+- The declared and affected tests, the full suite once and the reviews still apply.
+- Quote the mode and the declared reason in every report: it is never a pass, and there is no certified Change Record.
+  A quality run seals it as `limited`.
+- Still blocking: an invalid or uncommitted declaration, a missing mandatory receipt, or an applicable sensor that fails.
+  A missing manifest is not a declaration.
+- Registry content closes only under R8 (below), with its release evidence.
 
 ## Review-cycle control
 

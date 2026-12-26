@@ -34,14 +34,17 @@ when authoritative evidence is insufficient.
    then report that cause in `tests:`.
 4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, each round and task/slice DONE use one sensor command:
    `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`
-   (a `sliceCommand` alone does not scope it). With `--slice`, WHEN any selected sensor has `sliceCommand`,
+   (a `sliceCommand` alone does not scope it).
+   Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate.
+   With `--slice`, WHEN any selected sensor has `sliceCommand`,
    also pass `--base <slice-start-sha>` using the **controller-injected** SHA from this
    dispatch (CLI ≥ 9.23.0) — never invent `HEAD~1`, `origin/main`, or a re-captured `HEAD`
    after fixes. If `<slice-start-sha>` is still a placeholder, report `NEEDS_CONTEXT` /
    `BLOCKED` instead of guessing. Never use `--slow` or a no-flag full run as the DONE gate. Fix every
    new finding and rerun until `overall: pass`. Read `overall`, not only the exit code.
    Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
-   `not_certified` means no sensors are configured and is never a pass.
+   `not_certified` is never a pass.
+   A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).
    Do not present `--slice` or `--fast` as QA/docs/finish closure evidence.
 5. Commit, self-review, and report back.
 

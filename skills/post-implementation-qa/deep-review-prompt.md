@@ -52,6 +52,19 @@ Handback, with exactly one line after the JSON, carrying that dispatch id:
 when a finding has none) or `interrupted`. `NEEDS_CONTEXT` stays three lines without it. Without that
 header, keep the format above alone.
 
+## Reservation names (quality run only)
+
+Panel names are not CLI values. Reserve and take the capsule with the `--role` and `--lens` of the row
+(`none`: pass no `--lens`); the JSON output keeps the panel name in `lens`.
+
+| Panel name | `--role` | `--lens` |
+|---|---|---|
+| fidelity | fidelity | none |
+| robustness | quality-lens | robustness |
+| logic | quality-lens | general |
+| tests | quality-lens | testing |
+| design-fidelity | design-fidelity | design |
+
 ## Severity rubric
 
 Applies to every lens. `blocker` stops the branch. `important` is only for what a real author would hit, or a real trust-boundary failure. An esoteric case that does not contradict any written clause is at most `minor` — never inflate it to `important` to force another QA round.

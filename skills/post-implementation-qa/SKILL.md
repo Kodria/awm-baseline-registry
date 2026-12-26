@@ -1,6 +1,6 @@
 ---
 name: post-implementation-qa
-version: "2.6.1"
+version: "2.6.2"
 license: Apache-2.0
 description: Use after implementation is complete and before finishing the branch — runs two-track QA (Track A fidelity vs. the plan, Track B plan-agnostic quality lenses), drives a fix loop until clean. Also works standalone when a bug is found independently.
 ---
@@ -135,9 +135,9 @@ A quality defect (division by zero → `Infinity`, crash on invalid input) is a 
 **Full suite (EJE-07):** run it, or accept the CI run of the same commit, once on the candidate being QA'd;
 repeat only if that candidate changes. Correction rounds run the declared and affected tests plus
 `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast`,
-never the full suite, except when a fix touches code shared between slices (say so). After the last correction, run it once on the final candidate. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency. See `review-cycle-v1.md`.
+never the full suite, except when a fix touches code shared between slices (say so). After the last correction, run it once on the final candidate. Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate. Whether that sensor run counts as the suite: `../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency. See `review-cycle-v1.md`.
 
-**Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry and completion require no-flag `awm sensors run` with `overall: pass` on the current candidate. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure.
+**Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry and completion require no-flag `awm sensors run` with `overall: pass` on the current candidate. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure. One run on an unchanged candidate serves entry and completion; a transition does not launch it again.
 
 
 ## Registry-content closure exception (R8)
@@ -202,6 +202,9 @@ If no plan exists for the current branch → standalone mode → `systematic-deb
 git diff main...HEAD
 awm sensors run
 ```
+
+Commit first: this one run serves QA entry, QA completion and the seal while the candidate is unchanged.
+With a declared `opt-out` or `native-gate` limit there is no sensor run.
 
 Then the full suite for this candidate, unless a run of this same commit (CI included) already covers it.
 
@@ -303,7 +306,8 @@ Do it after design fidelity was evaluated and before the final checks and the se
 
 Proceed only when ALL:
 - [ ] Findings list empty (all resolved or discarded with reason)
-- [ ] `awm sensors run` clean, or registry-content closure is eligible exclusively under the linked R8 policy
+- [ ] `awm sensors run` clean on the current candidate (the entry run counts while it is unchanged), or registry-content closure is eligible exclusively under the linked R8 policy
+- [ ] A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).
 - [ ] Focused RED/GREEN tests and each applicable current gate passed once for every corrected candidate
 - [ ] **Deferred ledger empty (RF-4.5 / RF-E.3):** `awm ledger list --deferred-open` reports no open deferred entries. Resolve each with `awm ledger resolve --id <id> --how fixed` (defect fixed) or `awm ledger resolve --id <id> --how accepted` (explicit accept). `--how` is required on CLI ≥ 9.23.0; there is no `--note` — record the accept rationale in the QA report (Step 7 / findings disposition), not in the ledger. IF any deferred-open entry remains, fail closed — do **not** write `awm-qa-complete`.
 
@@ -333,7 +337,8 @@ nothing changes.
 
 ```
 NO "QA COMPLETE" CLAIM WITHOUT:
-1. Clean `awm sensors run`, or the linked R8 policy's registry-content closure eligibility (no lens overrides a red sensor)
+1. Clean `awm sensors run`, or the linked R8 policy's registry-content closure eligibility (no lens overrides a red sensor).
+   A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).
 2. Focused RED/GREEN tests and each applicable current gate once for every corrected candidate
 3. Empty list or justified discards
 4. Empty `awm ledger list --deferred-open` (fail closed otherwise — never write awm-qa-complete with deferred-open remaining)

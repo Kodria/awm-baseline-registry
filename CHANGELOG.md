@@ -2,6 +2,21 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## fix(process): audit of the quality flow — 2026-12-26
+
+- Quality run: each QA panel name maps to a CLI role and lens (Reservation names in
+  `deep-review-prompt.md`); the dispatch argv is typed in `review-cycle-v1.md`, with the same `--lens`
+  on reservation and capsule, `--round` on each review and no `--implementer` on the implementation.
+  Parallel lenses no longer replace each other's verdict.
+- The quality plan's Stitch source points at QA, its R3 map lists EJE-07, and CI validates the real file.
+- Round gate chosen by what each command selects: with an unscoped test sensor marked `fast`, neither
+  `--fast` nor `--slice` runs. QA's full run of an unchanged commit also serves the seal.
+- A committed `opt-out` / `native-gate` declaration is a limited close, never a pass, not a stop.
+
+Versions: development-process 2.5.1, executing-plans 2.4.2, post-implementation-qa 2.6.2,
+setup-sensors 1.5.2, subagent-driven-development 2.8.3, verification-before-completion 1.9.1.
+Bundle `dev` stays 4.17.0.
+
 ## fix(process): one full verification for delivered work, sensors at admission once — 2026-12-26
 
 - Work with no plan or QA ahead (debugging fix, ad-hoc TDD change, parallel or review fixes): the

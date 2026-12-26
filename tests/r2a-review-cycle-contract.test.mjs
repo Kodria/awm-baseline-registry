@@ -350,3 +350,100 @@ test('B8: authorized design cleanup happens in QA before the candidate is frozen
     'renew the affected checks and reviews on the new commit before the completion gate.',
   ]);
 });
+
+// Audit of #87 (R87-1..R87-4).
+const deep = 'skills/post-implementation-qa/deep-review-prompt.md';
+const quality = 'skills/development-process/references/quality-cycle.md';
+const verification = 'skills/verification-before-completion/SKILL.md';
+
+test('R87-1: each panel name maps to a CLI role and lens, and parallel obligations never coincide', () => {
+  const section = read(deep).split('## Reservation names (quality run only)')[1]?.split('\n## ')[0] ?? '';
+  const rows = section.split('\n').filter(line => /^\| [a-z]/.test(line)).map(line => line.split('|').slice(1, -1).map(cell => cell.trim().replaceAll('`', '')));
+  assert.deepEqual(rows, [
+    ['fidelity', 'fidelity', 'none'],
+    ['robustness', 'quality-lens', 'robustness'],
+    ['logic', 'quality-lens', 'general'],
+    ['tests', 'quality-lens', 'testing'],
+    ['design-fidelity', 'design-fidelity', 'design'],
+  ]);
+  const block = read(cycle).match(/<!-- AWM:DISPATCH-ARGV v1 -->\n```json\n([\s\S]*?)\n```/);
+  assert.ok(block, 'typed dispatch argv');
+  const argv = JSON.parse(block[1]);
+  assert.ok(!argv.implementation.includes('--implementer'), 'the CLI refuses --implementer on the implementation reservation');
+  for (const flag of ['--lens', '--round', '--implementer']) assert.ok(argv.review.includes(flag), `review: ${flag}`);
+  assert.ok(argv.capsule.includes('--lens'), 'capsule: --lens');
+  pin(cycle, '## Native verdict contract', '\n## ', [
+    'Applies only to a run that negotiated a protocol',
+    'The implementer takes no `--implementer`',
+    'Reservation and capsule take the same `--lens`',
+    '`ROUND` is 1 for the first review of an obligation (phase, role, lens and scope) and one more for each new review of that same obligation.',
+    'two reviewers dispatched in parallel never share all four, and each is a different identity.',
+  ]);
+});
+
+const fastSuite = 'Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate.';
+
+test('R87-3: the round gate is chosen by what each command really selects, wherever it is stated', () => {
+  for (const [file, from, to] of [
+    [cycle, '## Full suite frequency', '\n## '],
+    [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
+    [`${sdd}code-quality-reviewer-prompt.md`, 'When `.awm/sensors.json` exists', '**Code reviewer returns'],
+    [`${sdd}SKILL.md`, '1. **In the implementer prompt:**', '\n2. '],
+    [`${sdd}SKILL.md`, '2. **At the controller, before marking the task complete:** after the code quality', '\n\n'],
+    ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
+    [verification, '**Phase gate (RF-5):**', '\n'],
+    [qa, '**Full suite (EJE-07):**', '\n\n'],
+  ]) pin(file, from, to, [fastSuite]);
+  for (const file of [`${sdd}SKILL.md`, 'skills/executing-plans/SKILL.md']) {
+    pin(file, '## Full suite frequency', '\n## ', ['neither when an unscoped test sensor is `fast`']);
+  }
+  pin(cycle, '## Full suite frequency', '\n## ', ['declare `closureOnly: true` on that test sensor in `.awm/sensors.json`']);
+});
+
+test('R87-3: one full run serves QA entry and the seal while the candidate is unchanged', () => {
+  pin(qa, '### Step 2: Gather evidence', '\n### ', [
+    'Commit first: this one run serves QA entry, QA completion and the seal while the candidate is unchanged.']);
+  pin(quality, '## Review, cleanup and seal', '\n## ', [
+    'do not request another; otherwise run `awm sensors run` on that commit.',
+    'A changed candidate takes a new run.',
+  ]);
+});
+
+const limitedPointer = 'A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).';
+
+test('R87-4: a declared limited close is a path, not a stop, and nothing else is waived', () => {
+  pin(verification, '### Declared limited close', '\n## ', [
+    'the committed `.awm/sensors.json` declares `mode: opt-out` or `native-gate` with its `reason`',
+    'Order no sensor run there',
+    'it is never a pass',
+    'no certified Change Record',
+    'an invalid or uncommitted declaration',
+    'a missing mandatory receipt',
+    'an applicable sensor that fails',
+    'Registry content closes only under R8',
+  ]);
+  assert.doesNotMatch(read(verification), /not_certified` also exits 0/);
+  for (const [file, from, to] of [
+    [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
+    [`${sdd}code-quality-reviewer-prompt.md`, 'When `.awm/sensors.json` exists', '**Code reviewer returns'],
+    [`${sdd}SKILL.md`, 'If the repo has `.awm/sensors.json`, a task is', '\n'],
+    ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
+    [qa, '### Step 6: Completion gate', '\n### '],
+    [qa, '## Iron Law', '\n## '],
+  ]) pin(file, from, to, [limitedPointer]);
+  pin(quality, '## Review, cleanup and seal', '\n## ', ['With a declared limit (`opt-out` or `native-gate`), run no sensor: seal directly and the approval is `limited`.']);
+});
+
+test('R87-2: CI validates the real quality plan from the registry root', () => {
+  const command = 'awm plan validate docs/plans/2026-12-23-quality-evidence-skills-plan.md --require-dispatch-mode --json';
+  const job = read('.github/workflows/validate.yml').split('\n  portability:\n')[1].split('\n  cli-latest-smoke:')[0];
+  const check = candidate => {
+    const steps = candidate.split(/\n(?=      - )/);
+    const at = steps.findIndex(step => step.split('\n').some(line => line.trim() === `- run: ${command}`));
+    assert.ok(at > steps.findIndex(step => step.includes('Install the certified CLI under test')), 'the plan is validated with the installed CLI');
+    assert.doesNotMatch(steps[at], /continue-on-error|\n\s+if:/, 'the step cannot be skipped or ignored');
+  };
+  check(job);
+  assert.throws(() => check(job.replace(`- run: ${command}`, `# - run: ${command}`)), /installed CLI/);
+  assert.throws(() => check(job.replace(`- run: ${command}`, `- run: ${command}\n        continue-on-error: true`)), /skipped or ignored/);
+});

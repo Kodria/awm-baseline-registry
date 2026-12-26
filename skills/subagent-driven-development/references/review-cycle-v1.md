@@ -33,6 +33,7 @@ Applies with every CLI version, unconditionally; the CLI does not enforce it.
 
 - Round gate, for each implementation or correction round and for slice DONE: the slice's declared tests, the affected tests and one sensor command. Do not run the full suite.
 - That command is `awm sensors run --slice` only when every sensor that runs the test suite (usually `test`) is scoped (`closureOnly: true`) or none exists; otherwise `awm sensors run --fast` (lint/typecheck/format; it skips test, security and depcheck). A `sliceCommand` without `closureOnly` does not scope it: `--slice` still runs all of it.
+- Choose by what each command would really select: the effective `fast` and `closureOnly` of every test-running sensor (its `.awm/sensors.json` entry, else the pack's default). `--fast` runs every `fast` sensor, a test one included. Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate. Of those direct results only new findings count. To get a single sensor command back, the project may declare `closureOnly: true` on that test sensor in `.awm/sensors.json` (committed before the slice starts): `--slice` then skips it and keeps every other selected sensor, and the full no-flag run still executes it.
 - With `--slice`, add `--base <slice-start-sha>` when a selected sensor runs `sliceCommand`. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
 - Trade-off: security, depcheck and the whole suite wait for the full no-flag `awm sensors run` on the candidate, still mandatory before anything closes. Neither `--slice` nor `--fast` is closure evidence.
 - Run the full suite once, on the candidate that will be sealed or QA'd. Repeat it only if that candidate changes.
@@ -120,12 +121,26 @@ Applies only to a run that negotiated a protocol
 (`../../development-process/references/quality-cycle.md`). Otherwise keep the previous formats: no
 reservation, header or verdict line.
 
-Before each dispatch reserve it with `awm cycle reserve --run <id> --scope <slice-id|branch> --phase <build|qa> --role <role> --implementer <parent|dispatchId>`
-(`--kind implementation` for the implementer; `--provider` and `--session` outside Claude Code). A slice
-review uses the slice ID. A QA track over the whole branch needs `--phase qa --scope branch`; no other
-scope covers it at the seal. Take the role's Evidence Capsule from `awm cycle capsule --run <id> --role <role> --dispatch <dispatchId>`
-with `--slice <id>` or `--branch` and the plan (`--plan`). The printed header
-`AWM-DISPATCH/1 <dispatchId>` is the first line of the delegated prompt, the implementer's included.
+Before each dispatch reserve it, with the argv of its kind below, run as `awm <argv>` (add `--provider` and
+`--session` outside Claude Code). The implementer takes no `--implementer`; a review names who implemented.
+
+<!-- AWM:DISPATCH-ARGV v1 -->
+```json
+{
+  "implementation": ["cycle","reserve","--run","RUN_ID","--kind","implementation","--scope","SCOPE"],
+  "review": ["cycle","reserve","--run","RUN_ID","--scope","SCOPE","--phase","PHASE","--role","ROLE","--lens","LENS","--round","ROUND","--implementer","IMPLEMENTER","--plan","PLAN_PATH"],
+  "capsule": ["cycle","capsule","--run","RUN_ID","--role","ROLE","--lens","LENS","--dispatch","DISPATCH","--plan","PLAN_PATH"]
+}
+```
+
+A slice review uses the slice ID as `SCOPE` with `PHASE` `build`. A QA track over the whole branch needs
+`--phase qa --scope branch`; no other scope covers it at the seal. The capsule adds `--slice <id>` or
+`--branch`, and for `design-fidelity` one `--design <path>` per artifact. `IMPLEMENTER` is `parent` or the implementation `dispatchId`. Slice reviews and fidelity take no
+lens: drop `--lens LENS`. Every other QA panel name has its `ROLE` and `LENS` in
+`../../post-implementation-qa/deep-review-prompt.md`, Reservation names. Reservation and capsule take the same `--lens`.
+`ROUND` is 1 for the first review of an obligation (phase, role, lens and scope) and one more for each new review of that same obligation.
+Only a later review of the same obligation replaces its verdict, so two reviewers dispatched in parallel never share all four, and each is a different identity.
+The printed header `AWM-DISPATCH/1 <dispatchId>` is the first line of the delegated prompt, the implementer's included.
 
 Every reviewer, also through Handback and also with no findings, ends with exactly one line. The
 implementer never emits it.
