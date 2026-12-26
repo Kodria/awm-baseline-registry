@@ -1,4 +1,5 @@
-// Review, design cleanup and seal through the real `awm cycle`, with this registry's installed templates.
+// Review, design cleanup, seal, docs, retro and close through the real `awm cycle`, with this registry's
+// installed templates. After the seal nothing empirical may be asked for or launched.
 //
 // PRERELEASE SOURCE EVIDENCE ONLY. No published CLI ships `cycle`, so the binary is compiled from one
 // pinned commit of Kodria/agentic-workflow. This is not a published or certified pair, the registry
@@ -6,6 +7,7 @@
 // workers are synthetic and only return what the installed template asks them to return.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,7 +45,13 @@ const planText = () => {
     '#### Edge cases', '', 'None.', '', '#### Evidence', '', 'CMD-1.', '', '#### Fallback', '', 'Full context when in doubt.', ''].join('\n');
 };
 
-test('review, cleanup and seal with the installed templates and the prerelease source CLI', { skip: pending, timeout: 600_000 }, () => {
+/** A request for empirical evidence, whether or not anything ends up launched. */
+const empirical = argv => argv.includes('--verify-sensors') || (argv[0] === 'sensors' && ['run', 'hook-fast', 'baseline'].includes(argv[1]))
+  || (argv[0] === 'job' && ['start', 'verify'].includes(argv[1]));
+const GUIDE = 'docs/guides/feature.md';
+const LEARNING = 'docs/learnings.md';
+
+test('review, cleanup, seal and the phases after it with the installed templates and the prerelease source CLI', { skip: pending, timeout: 600_000 }, () => {
   assert.ok(bin && commit, 'the required job must provide the CLI compiled from the pinned source');
   assert.match(commit, /^[a-f0-9]{40}$/);
   const cli = realpathSync(bin);
@@ -64,6 +72,11 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     const env = { ...process.env, HOME: home, USERPROFILE: home, AWM_HOME: awmHome, CLAUDE_CONFIG_DIR: claude, AWM_NO_UPDATE_CHECK: '1',
       GIT_CONFIG_GLOBAL: path.join(sandbox, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
     for (const name of ['CLAUDE_CODE_SESSION_ID', 'CURSOR_VERSION', 'CURSOR_PROJECT_DIR', 'CLAUDE_PROJECT_DIR', 'AWM_RUN_ID', 'GIT_DIR', 'GIT_WORK_TREE', 'CODEX_HOME']) delete env[name];
+    // Every invocation of the CLI under test is logged at its own entry, nested ones included.
+    const argvLog = path.join(sandbox, 'argv.log');
+    const preload = path.join(sandbox, 'entry-log.cjs');
+    writeFileSync(preload, `if (process.argv[1] === ${JSON.stringify(cli)}) require('fs').appendFileSync(${JSON.stringify(argvLog)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`);
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} --require "${preload.replaceAll('\\', '/')}"`.trim();
     writeFileSync(env.GIT_CONFIG_GLOBAL, '[user]\n\tname = fixture\n\temail = fixture@example.invalid\n[init]\n\tdefaultBranch = main\n');
 
     const git = (cwd, ...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
@@ -101,6 +114,13 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     ok(repo, ['cycle', 'bind', '--run', runId, '--worktree', bound]);
     ok(bound, ['cycle', 'resume', '--run', runId]);
 
+    // The write policy is approved before QA: the only two documents the later phases may write.
+    const proposal = path.join(sandbox, 'policy.json');
+    writeFileSync(proposal, JSON.stringify({ schema: 'awm-workflow/v1', docs: [GUIDE], retro: [LEARNING], technical: [], flows: [] }));
+    const digest = awm(bound, ['cycle', 'policy', 'propose', '--file', proposal]).stdout.match(/sha256:[a-f0-9]{64}/)?.[0];
+    assert.ok(digest, 'policy digest');
+    ok(bound, ['cycle', 'policy', 'accept', '--file', proposal, '--approve', digest]);
+
     // The candidate: one applicable sensor and two Stitch screens, one completed and one pending.
     put(bound, 'src/feature.mjs', 'export const feature = 1;\n');
     put(bound, PLAN, planText());
@@ -113,6 +133,14 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     git(bound, 'add', 'src', 'docs/plans/design.md', PLAN, '.stitch');
     git(bound, 'add', '-f', '.awm/sensors.json');
     git(bound, 'commit', '-q', '-m', 'feat: candidate');
+
+    const launches = () => (existsSync(counter) ? readFileSync(counter, 'utf8').length : 0);
+    const requests = () => readFileSync(argvLog, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+    // Positive control: before QA the same entry sees an empirical request and the sensor really runs.
+    const admitted = ok(bound, ['plan', 'admit', PLAN, '--provider', 'claude-code', '--cwd', '.', '--require-current', '--verify-sensors', '--json']);
+    assert.equal(admitted.state, 'admitted');
+    assert.ok(launches() > 0, 'the applicable sensor really runs before QA');
+    assert.ok(requests().some(empirical), 'the request is counted at the binary entry');
 
     // Every command below runs from the starting checkout, without --cwd.
     const reserve = (args, provider = 'claude-code', session = SESSION) =>
@@ -290,7 +318,102 @@ test('review, cleanup and seal with the installed templates and the prerelease s
     assert.equal(final.status, 'sealed', JSON.stringify(final));
     const tracked = git(bound, 'ls-tree', '-r', '--name-only', final.commit, '--', '.stitch/designs').split('\n');
     assert.deepEqual(tracked, ['.stitch/designs/next.html', '.stitch/designs/next.png'], 'completed pair retired before the seal, pending preserved');
-    assert.ok(readFileSync(counter, 'utf8').length >= 1, 'the applicable sensor really ran before the seal');
+    assert.ok(launches() >= 1, 'the applicable sensor really ran before the seal');
+
+    // ---- After the seal: docs, retro, finishing. Sealed from here on.
+    git(bound, 'add', '--', PLAN);
+    git(bound, 'commit', '-q', '-m', 'docs: qa mark');
+    const sealedRequests = requests().length;
+    const sealedLaunches = launches();
+    const admissionFile = path.join(registry, 'skills/writing-plans/references/compact-admission-v1.md');
+    /** Runs the typed argv of one transition, taken from the INSTALLED reference, without a shell. */
+    const transition = name => {
+      const block = readFileSync(admissionFile, 'utf8').match(/<!-- AWM:POST-QA-ADMISSION v1 -->\n```json\n([\s\S]*?)\n```/);
+      const vectors = JSON.parse(block[1])[name];
+      assert.ok(vectors?.length > 0, `${name}: no typed argv`);
+      const seen = requests().length;
+      const ran = launches();
+      for (const vector of vectors) {
+        assert.deepEqual(vector.slice(0, 2), ['plan', 'admit'], 'only the authorized verb');
+        const result = ok(bound, vector.map(item => ({ PLAN_PATH: PLAN, TARGET: 'claude-code' })[item] ?? item));
+        assert.equal(result.state, 'admitted', name);
+      }
+      if (requests().slice(seen).some(empirical) || launches() !== ran) throw new Error('unexpected-post-qa-verification');
+    };
+    const write = (phase, file, content) => {
+      const patch = path.join(sandbox, `${phase}.json`);
+      const current = path.join(bound, file);
+      const priorDigest = existsSync(current) ? `sha256:${createHash('sha256').update(readFileSync(current)).digest('hex')}` : null;
+      writeFileSync(patch, JSON.stringify({ path: file, priorDigest, content }));
+      return ok(bound, ['cycle', 'apply', '--run', runId, '--phase', phase, '--file', patch]);
+    };
+    const finish = phase => ok(bound, ['cycle', 'finish', '--run', runId, '--phase', phase]);
+    const rejectedDocs = () => {
+      const result = awm(bound, ['cycle', 'finish', '--run', runId, '--phase', 'docs']);
+      assert.notEqual(result.status, 0, result.stdout);
+      return JSON.parse(result.stdout).reasons;
+    };
+
+    // A commit the policy does not grant is a technical change, and reverting it does not clear it.
+    const sealedHead = git(bound, 'rev-parse', 'HEAD');
+    put(bound, 'README.md', 'not granted\n');
+    git(bound, 'commit', '-q', '-am', 'docs: not granted');
+    assert.ok(rejectedDocs().includes('technical-change'));
+    git(bound, 'revert', '--no-edit', 'HEAD');
+    assert.ok(rejectedDocs().includes('technical-change'), 'the delivery check reads every commit');
+    git(bound, 'reset', '-q', '--hard', sealedHead);
+
+    transition('docs');
+    write('docs', GUIDE, '# Feature\n\nExports `feature`.\n');
+    finish('docs');
+    git(bound, 'add', '--', PLAN, GUIDE);
+    git(bound, 'commit', '-q', '-m', 'docs: feature guide');
+
+    transition('retro');
+    ok(bound, ['ledger', 'add', '--phase', 'qa', '--source-skill', 'post-implementation-qa', '--polarity', 'finding', '--class', 'proceso',
+      '--signature', 'fixture:finding', '--severity', 'minor', '--desc', 'fixture finding']);
+    write('retro', LEARNING, '# Learnings\n\nA prose rule.\n');
+    finish('retro');
+    const ledger = awm(bound, ['ledger', 'list']);
+    assert.equal(ledger.stdout.trim(), '[]', 'the CLI archived the ledger');
+    git(bound, 'add', '--', PLAN, LEARNING);
+    git(bound, 'commit', '-q', '-m', 'harness-retro: learning');
+    assert.match(readFileSync(path.join(bound, PLAN), 'utf8'), /awm-docs-complete[\s\S]*awm-retro-complete/);
+
+    transition('close');
+    finish('close');
+    git(bound, 'add', '-f', '--', `docs/awm/audit/${runId}.jsonl`);
+    git(bound, 'commit', '-q', '-m', 'chore: run record');
+    assert.equal(awm(bound, ['change', 'new', 'feature']).status, 0);
+    const record = git(bound, 'status', '--porcelain', '--untracked-files=all', '--', 'docs/changes').split(' ').pop();
+    const narrative = readFileSync(path.join(bound, record), 'utf8')
+      .replace(/^title: .*$/m, 'title: Feature').replace(/^summary_short: .*$/m, 'summary_short: Export the feature.')
+      .replace(/^  - step: .*\n    expected: .*$/m, '  - step: import it\n    expected: one')
+      .replace(/^risks:\n  - .*$/m, 'risks: []').replace(/^rollback: .*$/m, 'rollback: revert')
+      .replace(/<!-- awm:pending -->/g, 'Done.');
+    write('record', record, narrative);
+    git(bound, 'add', '--', record);
+    git(bound, 'commit', '-q', '-m', 'docs(changes): add change record feature');
+    const validated = awm(bound, ['change', 'validate', '--strict']);
+    assert.equal(validated.status, 0, validated.stdout + validated.stderr);
+    finish('close');
+
+    // Nothing empirical was asked for or launched, and nothing outside the granted documents was created.
+    const after = requests().slice(sealedRequests);
+    assert.equal(after.filter(argv => argv[0] === 'plan' && argv[1] === 'admit').length, 3, 'all three transitions ran');
+    assert.deepEqual(after.filter(empirical), [], 'empirical requests after QA');
+    assert.equal(launches(), sealedLaunches, 'sensor and test processes after QA');
+    assert.deepEqual(git(bound, 'diff', '--name-only', final.commit, 'HEAD').split('\n').sort(),
+      [PLAN, GUIDE, LEARNING, record, `docs/awm/audit/${runId}.jsonl`].sort(), 'no rule, config or test file is created');
+
+    // Failing stimulus: the retro to close transition asks for sensors again.
+    const original = readFileSync(admissionFile, 'utf8');
+    const mutated = original.replace(/("close": \[\["plan".*?)"--json"\]\]/, '$1"--verify-sensors", "--json"]]');
+    assert.notEqual(mutated, original, 'the mutation must apply');
+    writeFileSync(admissionFile, mutated);
+    assert.throws(() => transition('close'), { message: 'unexpected-post-qa-verification' });
+    writeFileSync(admissionFile, original);
+    transition('close');
   } finally {
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
