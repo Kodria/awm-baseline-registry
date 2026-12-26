@@ -50,8 +50,8 @@ prompt, and read each verdict with the CLI. Otherwise nothing changes.
 ## Full suite frequency
 
 Follow `references/review-cycle-v1.md` (Full suite frequency): per slice and per
-correction round only declared tests, affected tests and `awm sensors run --slice`; the full suite once,
-on the candidate that is sealed or QA'd.
+correction round only declared tests, affected tests and the round gate sensor command (`--slice` when
+`test` is scoped, otherwise `--fast`); the full suite once, on the candidate that is sealed or QA'd.
 
 ## Compact sliced execution (R4-CS)
 
@@ -306,10 +306,10 @@ Implementer subagents report one of four statuses. Handle each appropriately:
 If the repo has `.awm/sensors.json`, a task is **not complete** until `overall: pass` — `typecheck`/`test`/`build` alone are not sufficient. `fail`, `not_certified`, and `skipped` are all non-pass verdicts. Subagents run in isolated context and only do what their prompt says, so the gate must be enforced at two points:
 
 0. **At the controller, before the first implementer dispatch of a slice:** capture `slice-start-sha` with `git rev-parse HEAD` and inject that concrete SHA into every implementer and reviewer prompt for this slice (replace `<slice-start-sha>`). Keep the same SHA across fix and re-review rounds for the slice — never re-capture after fixes, and never substitute `HEAD~1`, `origin/main`, or another branch tip. Requires CLI ≥ 9.23.0 when any selected sensor has `sliceCommand`; without a controller-supplied SHA the implementer must not invent one.
-1. **In the implementer prompt:** the implementer runs `awm sensors run --slice` before reporting task/slice DONE (RF-5.1). `--slice` runs every selected sensor except those with effective `closureOnly: true` (typically `mutation`). WHEN any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-injected value. Continue only when `overall: pass`. On any non-pass, it invokes `systematic-debugging`, stops, and does not report DONE. The implementer prompt template already includes this step. Requires `agentic-workflow-manager` ≥ 9.22.0 (≥ 9.23.0 for `--base` / `sliceCommand`).
-2. **At the controller, before marking the task complete:** after the code quality review approves, confirm evidence of `overall: pass` from `awm sensors run --slice` (add `--base <slice-start-sha>` with the same captured SHA when any selected sensor has `sliceCommand`; CLI ≥ 9.23.0). On `fail`, `not_certified`, or `skipped`, do not mark complete and do not advance toward another task, review, QA, retro, or PR; return the task to diagnosis. Trust-but-verify: the slice gate is cheap and authoritative for task DONE.
+1. **In the implementer prompt:** before reporting task/slice DONE (RF-5.1) the implementer runs the declared and affected tests plus `awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast` (`references/review-cycle-v1.md`, Full suite frequency). `--slice` runs every selected sensor except those with effective `closureOnly: true` (typically `mutation`). WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-injected value. Continue only when `overall: pass`. On any non-pass, it invokes `systematic-debugging`, stops, and does not report DONE. The implementer prompt template already includes this step. Requires `agentic-workflow-manager` ≥ 9.22.0 (≥ 9.23.0 for `--base` / `sliceCommand`).
+2. **At the controller, before marking the task complete:** after the code quality review approves, confirm evidence of `overall: pass` from the same command: `awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast` (add `--base <slice-start-sha>` with the same captured SHA when `--slice` runs a `sliceCommand`; CLI ≥ 9.23.0). With no `fast` sensor under `--fast`, confirm the test evidence instead. On `fail`, `not_certified`, or `skipped`, do not mark complete and do not advance toward another task, review, QA, retro, or PR; return the task to diagnosis. Trust-but-verify: this gate is cheap and authoritative for task DONE.
 
-**Pitfall — do not use `--fast`, `--slow`, or a no-flag full run as the slice DONE gate.** `--fast` skips `test`; `--slow` skips `lint`/`typecheck`; a no-flag full run is the QA/docs/finish gate (RF-5.3–5.5), not the per-slice gate. Do not treat `--slice` as Change Record / QA closure evidence (RF-5.6).
+**Pitfall — do not use `--slow` or a no-flag full run as the slice DONE gate.** `--slow` skips `lint`/`typecheck`; a no-flag full run is the QA/docs/finish gate (RF-5.3–5.5), not the per-slice gate. `--slice` with an unscoped `test` sensor executes every test in each round, so use `--fast` there. Do not treat `--slice` or `--fast` as Change Record / QA closure evidence (RF-5.6).
 
 **Recurring sensor failure** (same `name` + `rule` as a prior session) → invoke `harness-retro` instead of just fixing it.
 
@@ -547,7 +547,7 @@ Read `references/review-cycle-v1.md` before review, fix, ledger repair or revali
 
 **Subagents should use:**
 - **test-driven-development** - Subagents follow TDD for each task
-- **verification-before-completion** - Run `awm sensors run --slice` (when `.awm/sensors.json` exists) before reporting task DONE
+- **verification-before-completion** - Run the round gate (`awm sensors run --slice` with a scoped `test` sensor, otherwise `--fast`; when `.awm/sensors.json` exists) before reporting task DONE
 
 **Alternative workflow:**
 - **executing-plans** - Use for a separate serial session instead of same-session execution

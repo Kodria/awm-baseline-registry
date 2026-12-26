@@ -32,15 +32,17 @@ when authoritative evidence is insufficient.
    output. Do not run the full suite, neither while implementing nor in a correction round: it runs once,
    on the candidate that is sealed or QA'd. Only a change to code shared between slices brings it forward;
    then report that cause in `tests:`.
-4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, run
-   `awm sensors run --slice` for task/slice DONE. WHEN any selected sensor has `sliceCommand`,
+4. **Run sensors if this repo has them.** When `.awm/sensors.json` exists, each round and task/slice DONE use one sensor command:
+   `awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`
+   (a `sliceCommand` alone does not scope it). With `--slice`, WHEN any selected sensor has `sliceCommand`,
    also pass `--base <slice-start-sha>` using the **controller-injected** SHA from this
    dispatch (CLI ≥ 9.23.0) — never invent `HEAD~1`, `origin/main`, or a re-captured `HEAD`
    after fixes. If `<slice-start-sha>` is still a placeholder, report `NEEDS_CONTEXT` /
-   `BLOCKED` instead of guessing. Never use `--fast`/`--slow` as the DONE gate. Fix every
+   `BLOCKED` instead of guessing. Never use `--slow` or a no-flag full run as the DONE gate. When
+   `--fast` applies and no sensor is `fast`, the tests are the gate. Fix every
    new finding and rerun until `overall: pass`. Read `overall`, not only the exit code.
    `not_certified` means no sensors are configured and is never a pass.
-   Do not present `--slice` as QA/docs/finish closure evidence.
+   Do not present `--slice` or `--fast` as QA/docs/finish closure evidence.
 5. Commit, self-review, and report back.
 
 ## Code Organization

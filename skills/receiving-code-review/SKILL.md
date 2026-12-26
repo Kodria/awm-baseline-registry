@@ -1,6 +1,6 @@
 ---
 name: receiving-code-review
-version: "1.1.1"
+version: "1.1.2"
 license: Apache-2.0
 description: Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation
 ---
@@ -109,7 +109,7 @@ FOR multi-item feedback:
      - Simple fixes (typos, imports)
      - Complex fixes (refactoring, logic)
   3. Test each fix individually
-  4. Verify no regressions
+  4. Verify no regressions in the affected tests
 ```
 
 ## When To Push Back

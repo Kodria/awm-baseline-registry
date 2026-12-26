@@ -1,6 +1,6 @@
 ---
 name: using-git-worktrees
-version: "1.1.0"
+version: "1.2.0"
 license: Apache-2.0
 description: Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback
 ---
@@ -138,7 +138,8 @@ if [ -f go.mod ]; then go mod download; fi
 
 ## Step 4: Verify Clean Baseline
 
-Run tests to ensure workspace starts clean:
+Ensure the workspace starts clean. A green CI run of the base commit is the baseline: report it and do
+not run tests locally. Otherwise run them:
 
 ```bash
 # Use project-appropriate command
@@ -147,13 +148,13 @@ npm test / cargo test / pytest / go test ./...
 
 **If tests fail:** Report failures, ask whether to proceed or investigate.
 
-**If tests pass:** Report ready.
+**If tests pass, or CI is green on the base commit:** Report ready.
 
 ### Report
 
 ```
 Worktree ready at <full-path>
-Tests passing (<N> tests, 0 failures)
+Baseline: CI green on <base-sha>, or <N> local tests, 0 failures
 Ready to implement <feature-name>
 ```
 

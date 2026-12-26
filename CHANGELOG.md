@@ -5,8 +5,11 @@ Newest entry on top; append new releases directly below this line.
 ## feat(process): proportionate execution, verifiable review and seal (R3) — 2026-12-26
 
 - With any CLI: the full suite runs once, on the candidate that is sealed or QA'd (a CI run of
-  the same commit counts). Implementation and correction rounds run declared and affected tests
-  and `awm sensors run --slice`; a change to shared code brings the suite forward and says why.
+  the same commit counts). Each implementation or correction round, and slice DONE, run declared
+  and affected tests plus `awm sensors run --slice` only when the `test` sensor is scoped
+  (`closureOnly`) or absent, otherwise `--fast`; a change to shared code brings the suite forward.
+- Trade-off: security, depcheck and the whole suite run only in the full no-flag gate on the
+  candidate, which stays mandatory before anything closes.
 - General review owns integration and performance, with a measured count for repeated
   per-element cost. An install or launch failure is not a behavioural RED.
 - Authorized `.stitch/designs/` retirement moved from `finishing-a-development-branch` to
@@ -21,7 +24,10 @@ Newest entry on top; append new releases directly below this line.
   `post-implementation-qa` 2.6.0, `finishing-a-development-branch` 2.5.0,
   `requesting-code-review` 1.3.0, `test-driven-development` 1.1.0,
   `verification-before-completion` 1.7.0, `development-process` 2.4.0,
-  `writing-plans` 2.6.3. Ships in bundle `dev` 4.17.0.
+  `writing-plans` 2.6.3, `dispatching-parallel-agents` 1.1.0, `using-git-worktrees` 1.2.0
+  (a green CI run of the base commit is the baseline), `setup-sensors` 1.5.0,
+  `receiving-code-review` 1.1.2. Ships in bundle
+  `dev` 4.17.0.
 
 ## feat(process): verifiable design and proportionate proofs (R2) — 2026-12-26
 

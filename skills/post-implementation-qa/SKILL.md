@@ -133,9 +133,9 @@ A quality defect (division by zero → `Infinity`, crash on invalid input) is a 
 > **The deterministic gate outranks every lens.** No lens may declare "clean" over a red `awm sensors run`. The panel *adds to* the sensor gate; it never overrides it. On any conflict between a lens's judgment and a sensor/test, the sensor wins — fresh context attenuates self-preference bias but does not neutralize it.
 
 **Full suite (EJE-07):** run it, or accept the CI run of the same commit, once on the candidate being QA'd;
-repeat only if that candidate changes. Correction rounds run the declared and affected tests and
-`awm sensors run --slice`, never the full suite, except when a fix touches code shared between slices (say
-so). After the last correction, run it once on the final candidate. See `review-cycle-v1.md`.
+repeat only if that candidate changes. Correction rounds run the declared and affected tests plus
+`awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`,
+never the full suite, except when a fix touches code shared between slices (say so). After the last correction, run it once on the final candidate. See `review-cycle-v1.md`.
 
 **Full gate (RF-5.3 / RF-5.6 / RF-6.1):** QA entry and completion require no-flag `awm sensors run` with `overall: pass` on the current candidate. Do **not** accept `--slice`, `--fast`, `--slow` alone, or `--changed` as QA closure evidence. Valid full-scope `cached: true` sensor passes are acceptable evidence; inventing a skip is not. Never disable the result cache for closure.
 
@@ -163,7 +163,7 @@ digraph qa_process {
     "Next finding (blockers first)" [shape=box];
     "Track A: direct subagent fix" [shape=box];
     "Track B: systematic-debugging → fix" [shape=box];
-    "Affected tests + awm sensors run --slice" [shape=box];
+    "Affected tests + round gate sensors" [shape=box];
     "Recurring finding (≥2)?" [shape=diamond];
     "harness-retro" [shape=box];
 
@@ -179,9 +179,9 @@ digraph qa_process {
     "Empty list?" -> "Next finding (blockers first)" [label="no"];
     "Next finding (blockers first)" -> "Track A: direct subagent fix" [label="Track A"];
     "Next finding (blockers first)" -> "Track B: systematic-debugging → fix" [label="Track B"];
-    "Track A: direct subagent fix" -> "Affected tests + awm sensors run --slice";
-    "Track B: systematic-debugging → fix" -> "Affected tests + awm sensors run --slice";
-    "Affected tests + awm sensors run --slice" -> "Recurring finding (≥2)?";
+    "Track A: direct subagent fix" -> "Affected tests + round gate sensors";
+    "Track B: systematic-debugging → fix" -> "Affected tests + round gate sensors";
+    "Affected tests + round gate sensors" -> "Recurring finding (≥2)?";
     "Recurring finding (≥2)?" -> "harness-retro" [label="yes"];
     "harness-retro" -> "Empty list?" [label="rule added"];
     "Recurring finding (≥2)?" -> "Empty list?" [label="no"];

@@ -170,10 +170,11 @@ If the repo has `.awm/sensors.json`, "done" requires sensor evidence in addition
 **Before claiming done:**
 
 ```bash
-awm sensors run --slice
+awm sensors run --slice   # the `test` sensor is scoped (`closureOnly: true`), or there is none
+awm sensors run --fast    # otherwise
 ```
 
-**Phase gate (RF-5):** for task/slice DONE during implementation, use `--slice` (skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`; keeps lint/typecheck/test). WHEN any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--fast` (skips `test`) or `--slow` (skips lint/typecheck) as the DONE gate. For QA closure, docs Step 5, finishing / Change Record, and any claim of full-gate evidence, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice` or `--no-cache` as closure evidence.
+**Phase gate (RF-5):** for task/slice DONE and each correction round, run the declared and affected tests plus `awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`. `--fast` runs lint/typecheck/format and skips test, security and depcheck; `--slice` skips bare `closureOnly` sensors such as `mutation` when they lack `sliceCommand`, and runs an unscoped `test` whole. WHEN `--slice` is used and any selected sensor has `sliceCommand`, also pass `--base <slice-start-sha>` using the controller-captured SHA from the start of the slice (`git rev-parse HEAD` before first dispatch/edit; requires `agentic-workflow-manager` ≥ 9.23.0) — never invent `HEAD~1` or `origin/main`. Do **not** use `--slow` (skips lint/typecheck) as the DONE gate. With no `fast` sensor under `--fast`, the tests are the gate. For QA closure, docs Step 5, finishing / Change Record, and any claim of full-gate evidence, run **no-flag** `awm sensors run` instead (RF-5.3–5.6 / RF-6.1; `cached: true` allowed) — never present `--slice`, `--fast` or `--no-cache` as closure evidence.
 
 **Lee el veredicto, no el exit code.** `awm sensors run` emite JSON con un campo `overall`:
 - `overall: "pass"` → sensores corrieron, sin hallazgos nuevos. Verde.

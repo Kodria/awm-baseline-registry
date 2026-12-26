@@ -309,7 +309,7 @@ test('rejects empty email', async () => {
 
 **Verify RED**
 ```bash
-$ npm test
+$ npm test path/to/form.test.ts
 FAIL: expected 'Email required', got undefined
 ```
 
@@ -325,7 +325,7 @@ function submitForm(data: FormData) {
 
 **Verify GREEN**
 ```bash
-$ npm test
+$ npm test path/to/form.test.ts
 PASS
 ```
 

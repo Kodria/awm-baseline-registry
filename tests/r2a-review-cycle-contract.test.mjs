@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assertEnvelopeContract } from './verdict-envelope-contract.mjs';
 
@@ -170,7 +170,8 @@ function pin(file, from, to, clauses) {
 }
 
 // A sentence that orders the full suite and neither forbids nor bounds it.
-const fullSuiteOrders = text => text.replaceAll('Full suite frequency', 'that rule')
+// Quoted text is an example prompt, not an order.
+const fullSuiteOrders = text => text.replaceAll('Full suite frequency', 'that rule').replace(/"[^"\n]*"/g, '')
   .split(/\n\s*\n|^#.*$|\n(?=\s*(?:[-*]|\d+\.) )/m)
   .flatMap(block => flat(block).split(/(?<=[.;:])\s+/))
   .filter(sentence => /\b(?:full|whole|entire)(?:\*\*)? (?:test )?suite\b|\ball (?:the )?tests\b/i.test(sentence))
@@ -178,7 +179,10 @@ const fullSuiteOrders = text => text.replaceAll('Full suite frequency', 'that ru
 
 test('EJE-07: the full suite runs once on the candidate, not on implementation or correction rounds', () => {
   pin(cycle, '## Full suite frequency', '\n## ', [
-    "While implementing and in every correction round run only the slice's declared tests, the affected tests and `awm sensors run --slice`. Do not run the full suite.",
+    "Round gate, for each implementation or correction round and for slice DONE: the slice's declared tests, the affected tests and one sensor command. Do not run the full suite.",
+    'That command is `awm sensors run --slice` only when',
+    'A `sliceCommand` without `closureOnly` does not scope `test`: `--slice` still runs all of it.',
+    'Trade-off: security, depcheck and the whole suite wait for the full no-flag `awm sensors run` on the candidate, still mandatory before anything closes. Neither `--slice` nor `--fast` is closure evidence.',
     'Run the full suite once, on the candidate that will be sealed or QA\'d. Repeat it only if that candidate changes.',
     'A change to code shared between slices brings the full suite forward; the report names that cause.',
     'A full-suite run by CI on the same commit counts: do not require a local repeat.',
@@ -199,13 +203,43 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
   for (const file of [`${sdd}SKILL.md`, 'skills/executing-plans/SKILL.md']) {
     pin(file, '## Full suite frequency', '\n## ', ['the full suite once, on the candidate that is sealed or QA\'d.']);
   }
+  // The per-round sensor command: --slice only with a scoped test sensor, --fast otherwise.
+  const choice = "`awm sensors run --slice` only when the project's `test` sensor is scoped (`closureOnly: true`) or there is no `test` sensor; otherwise `awm sensors run --fast`";
+  for (const [file, from, to] of [
+    [cycle, '## Full suite frequency', '\n## '],
+    [`${sdd}implementer-prompt.md`, '4. **Run sensors', '\n5. '],
+    [`${sdd}code-quality-reviewer-prompt.md`, 'When `.awm/sensors.json` exists', '**Code reviewer returns'],
+    [`${sdd}SKILL.md`, '1. **In the implementer prompt:**', '\n2. '],
+    [`${sdd}SKILL.md`, '2. **At the controller, before marking the task complete:** after the code quality', '\n\n'],
+    ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
+    ['skills/verification-before-completion/SKILL.md', '**Phase gate (RF-5):**', '\n'],
+    [qa, '**Full suite (EJE-07):**', '\n\n'],
+  ]) pin(file, from, to, [choice]);
+
   for (const file of [`${sdd}implementer-prompt.md`, `${sdd}spec-reviewer-prompt.md`, `${sdd}code-quality-reviewer-prompt.md`,
     'skills/requesting-code-review/code-reviewer.md', 'skills/post-implementation-qa/deep-review-prompt.md', 'skills/test-driven-development/SKILL.md',
-    `${sdd}SKILL.md`, 'skills/executing-plans/SKILL.md']) {
+    `${sdd}SKILL.md`, 'skills/executing-plans/SKILL.md', 'skills/dispatching-parallel-agents/SKILL.md']) {
     const text = read(file);
     assert.deepEqual(fullSuiteOrders(text), [], `${file} asks for the full suite`);
     assert.equal(fullSuiteOrders(`${text}\n\nAfter each fix, run the full suite.`).length, 1, `${file}: the detector is live`);
   }
+});
+
+test('EJE-07: no skill orders the full suite, wherever it says it', () => {
+  const orders = text => text.split(/\n\s*\n|^#.*$|\n(?=\s*(?:[-*]|\d+\.) )/m)
+    .flatMap(block => flat(block).split(/(?<=[.;:])\s+/))
+    .filter(sentence => /\brun(?:s|ning)?\b[^.;:]{0,40}\b(?:(?:full|whole|entire)(?:\*\*)? (?:test )?suite|all (?:the )?tests)\b/i.test(sentence))
+    .filter(sentence => !/\b(?:do not|never|not|once|waits|only)\b/i.test(sentence));
+  const files = readdirSync(resolve(root, 'skills'), { recursive: true }).map(String).filter(file => file.endsWith('.md'));
+  assert.ok(files.length > 100, 'every skill document is scanned');
+  for (const file of files) assert.deepEqual(orders(read(`skills/${file}`)), [], `${file} orders the full suite`);
+  for (const planted of ['- Run full test suite', '3. **Run full suite** - check', 'Then run all tests.']) assert.equal(orders(planted).length, 1, planted);
+});
+
+test('EJE-07: a green CI run of the base commit is the worktree baseline', () => {
+  pin('skills/using-git-worktrees/SKILL.md', '## Step 4: Verify Clean Baseline', '\n## ', [
+    'A green CI run of the base commit is the baseline: report it and do not run tests locally.',
+  ]);
 });
 
 test('EJE-04: acceptance needs two distinct reviewers, specification first', () => {

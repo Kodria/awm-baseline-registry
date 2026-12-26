@@ -257,7 +257,7 @@ You MUST complete each phase before proceeding to the next.
 
 3. **Verify Fix**
    - Test passes now?
-   - No other tests broken?
+   - No other affected tests broken?
    - Issue actually resolved?
 
 4. **If Fix Doesn't Work**
