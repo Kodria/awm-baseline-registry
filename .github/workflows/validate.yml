@@ -84,7 +84,7 @@ jobs:
       # untouched and every certified-pair step keeps using the published CLI.
       - name: Build the prerelease CLI from pinned source (not a certified pair)
         env:
-          AWM_QE_SOURCE_COMMIT: 09c951cff5ebc3b1219a4ad265fd9f7c92fa6fc5
+          AWM_QE_SOURCE_COMMIT: a6ac322a715aad88f2b5894d58458fb13511843c
         run: |
           set -euo pipefail
           source="$RUNNER_TEMP/quality-cli-source"

@@ -179,10 +179,10 @@ const fullSuiteOrders = text => text.replaceAll('Full suite frequency', 'that ru
 
 test('EJE-07: the full suite runs once on the candidate, not on implementation or correction rounds', () => {
   pin(cycle, '## Full suite frequency', '\n## ', [
-    "Round gate, for each implementation or correction round and for slice DONE: the slice's declared tests, the affected tests and one sensor command. Do not run the full suite.",
-    'That command is `awm sensors run --slice` only when',
+    "Round gate, for each implementation or correction round and for slice DONE: the slice's declared tests, the affected tests and the applicable checks below. Do not run the full suite.",
+    'Use `awm sensors run --slice` only when',
     'A `sliceCommand` without `closureOnly` does not scope it: `--slice` still runs all of it.',
-    'Trade-off: security, depcheck and the whole suite wait for the full no-flag `awm sensors run` on the candidate, still mandatory before anything closes. Neither `--slice` nor `--fast` is closure evidence.',
+    'Checks omitted in a round remain mandatory in the full no-flag `awm sensors run` on the candidate when sensors apply. Neither `--slice` nor `--fast` is closure evidence.',
     'Run the full suite once, on the candidate that will be sealed or QA\'d. Repeat it only if that candidate changes.',
     'A change to code shared between slices brings the full suite forward; the report names that cause.',
     'A full-suite run by CI on the same commit counts: do not require a local repeat.',
@@ -381,7 +381,7 @@ test('R87-1: each panel name maps to a CLI role and lens, and parallel obligatio
   ]);
 });
 
-const fastSuite = 'Exception: when an unscoped test sensor is itself `fast`, do not run either command, since each would run the whole suite; run the declared and affected tests and the commands of the other `fast` sensors directly, and those passing are the gate.';
+const fastSuite = 'Exception: when both selectors would launch a full suite, do not run either command. Run the declared and affected tests and the commands of the remaining non-suite `fast` sensors directly, and those passing are the gate.';
 
 test('R87-3: the round gate is chosen by what each command really selects, wherever it is stated', () => {
   for (const [file, from, to] of [
@@ -393,9 +393,12 @@ test('R87-3: the round gate is chosen by what each command really selects, where
     ['skills/executing-plans/SKILL.md', '5. **Run sensors before marking complete.**', '\n'],
     [verification, '**Phase gate (RF-5):**', '\n'],
     [qa, '**Full suite (EJE-07):**', '\n\n'],
-  ]) pin(file, from, to, [fastSuite]);
+  ]) {
+    pin(file, from, to, [fastSuite]);
+    assert.doesNotMatch(read(file), /skips (?:the )?tests?\b/, file);
+  }
   for (const file of [`${sdd}SKILL.md`, 'skills/executing-plans/SKILL.md']) {
-    pin(file, '## Full suite frequency', '\n## ', ['neither when an unscoped test sensor is `fast`']);
+    pin(file, '## Full suite frequency', '\n## ', ['neither when both selectors would launch a full suite']);
   }
   pin(cycle, '## Full suite frequency', '\n## ', ['declare `closureOnly: true` on that test sensor in `.awm/sensors.json`']);
 });
@@ -438,7 +441,7 @@ test('R87-4: a declared limited close is a path, not a stop, and nothing else is
     'The declaration is the owner\'s decision: never add or change it to get past a gate, and report one that this branch introduced.']);
   pin(cycle, '## Full suite frequency', '\n## ', [
     'Direct commands have no ratchet baseline: a finding is new only when the same command at `slice-start-sha` (in a scratch worktree) does not report it.',
-    'so that `--slice` can be used']);
+    '`--slice` then skips it and keeps every other selected sensor']);
   pin(quality, '## Review, cleanup and seal', '\n## ', ['With a declared limit (`opt-out` or `native-gate`), run no sensor: seal directly and the approval is `limited`.']);
 });
 

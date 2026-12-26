@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const RUN = 'npm run test:compact-cli';
 const INSTALLS = ['- name: Install the certified CLI under test', '- name: Prepare the old CLI negative control',
   '- name: Build the prerelease CLI from pinned source (not a certified pair)'];
-const SOURCE_PIN = 'AWM_QE_SOURCE_COMMIT: 09c951cff5ebc3b1219a4ad265fd9f7c92fa6fc5';
+const SOURCE_PIN = 'AWM_QE_SOURCE_COMMIT: a6ac322a715aad88f2b5894d58458fb13511843c';
 
 const live = text => text.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
 function job(workflow, name) {
