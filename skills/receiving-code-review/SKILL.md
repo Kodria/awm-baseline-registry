@@ -1,6 +1,6 @@
 ---
 name: receiving-code-review
-version: "1.1.2"
+version: "1.2.0"
 license: Apache-2.0
 description: Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation
 ---
@@ -111,6 +111,8 @@ FOR multi-item feedback:
   3. Test each fix individually
   4. Verify no regressions in the affected tests
 ```
+
+With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
 
 ## When To Push Back
 

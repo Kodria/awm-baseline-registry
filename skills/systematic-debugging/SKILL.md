@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-version: "1.3.1"
+version: "1.4.0"
 license: Apache-2.0
 description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
 ---
@@ -52,8 +52,9 @@ A diagnosis without a correction ends at `diagnose`. A correction always goes th
 
 The rows after `tdd` apply only when all three hold: debugging is the standalone entry, `awm help cycle`
 exits 0, and `cycle open` returned a protocol (not `protocol: null`). Otherwise they do not apply: after `tdd`
-continue as Phases 4 and 5 say, return to the caller when another skill invoked this one, and start no QA,
-docs or finishing from here.
+continue as Phases 4 and 5 say and return to the caller when another skill invoked this one. These rows add no
+QA, docs or finishing here, and remove none: a fix with a plan still goes through the mandatory QA, docs, retro
+and finishing of `development-process`.
 When they apply and there is no plan for this correction, follow `Planless correction` in the quality cycle
 reference instead of those skills: never send a planless correction to `post-implementation-qa`, which
 delegates it back here.
@@ -259,6 +260,7 @@ You MUST complete each phase before proceeding to the next.
    - Test passes now?
    - No other affected tests broken?
    - Issue actually resolved?
+   - With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
 
 4. **If Fix Doesn't Work**
    - STOP

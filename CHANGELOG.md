@@ -2,6 +2,27 @@
 
 Newest entry on top; append new releases directly below this line.
 
+## fix(process): one full verification for delivered work, sensors at admission once — 2026-12-26
+
+- Work with no plan or QA ahead (debugging fix, ad-hoc TDD change, parallel or review fixes): the
+  delivered commit is the candidate and takes one full-suite run (CI on that commit counts) and one
+  no-flag `awm sensors run` before it is claimed done or a PR opens. A planned fix keeps its
+  mandatory QA, docs, retro and finishing.
+- `plan admit --verify-sensors` is asked once per plan execution, at the first admission before the
+  first dispatch; later admissions launch nothing. Checked on published 9.24.3 with an unattended
+  `proveedor-nativo` plan and no journal: admitted at dispatch and resume without the flag, zero test
+  processes (one per admission with it).
+- After QA only finishing's receipt run is allowed, and it is named where a full run was still called
+  the docs/finish gate. A failed local-base check merges the base into the feature branch and returns
+  to QA; `git reset --keep ORIG_HEAD` only undoes a merge actually made.
+- Design retirement keeps any file the plan lists as a manifest source.
+
+Versions: dispatching-parallel-agents 1.2.0, finishing-a-development-branch 2.6.1,
+post-implementation-qa 2.6.1, receiving-code-review 1.2.0, requesting-code-review 1.4.0,
+setup-sensors 1.5.1, subagent-driven-development 2.8.2, systematic-debugging 1.4.0,
+test-driven-development 1.2.0, verification-before-completion 1.9.0, writing-plans 2.8.0.
+Bundle `dev` stays 4.17.0.
+
 ## feat(process): no verification after QA in docs, retro and finishing (R4) — 2026-12-26
 
 - After QA, `post-implementation-docs`, `harness-retro` and `finishing-a-development-branch` run no

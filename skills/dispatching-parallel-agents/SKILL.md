@@ -1,6 +1,6 @@
 ---
 name: dispatching-parallel-agents
-version: "1.1.0"
+version: "1.2.0"
 license: Apache-2.0
 description: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
 ---
@@ -83,6 +83,7 @@ When agents return:
 - Verify fixes don't conflict
 - Run the declared and affected tests of the integrated fixes; the full suite waits for the candidate that is sealed or QA'd (`../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency)
 - Integrate all changes
+- With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
 
 ## Agent Prompt Structure
 
@@ -172,7 +173,7 @@ Agent 3 → Fix tool-approval-race-conditions.test.ts
 After agents return:
 1. **Review each summary** - Understand what changed
 2. **Check for conflicts** - Did agents edit same code?
-3. **Run the affected tests** - Verify all fixes work together; do not run the full suite here (`../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency)
+3. **Run the affected tests** - Verify all fixes work together; do not run the full suite here (`../subagent-driven-development/references/review-cycle-v1.md`, Full suite frequency). With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.
 4. **Spot check** - Agents can make systematic errors
 
 ## Real-World Impact

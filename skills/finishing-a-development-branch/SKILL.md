@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-version: "2.6.0"
+version: "2.6.1"
 license: Apache-2.0
 description: Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR/MR, or cleanup
 ---
@@ -49,7 +49,7 @@ El Step 4.1 (Change Record) corre igual que en modo interactivo: si `awm sensors
 
 ### Step 1: Verify Tests
 
-**Before presenting options, confirm the recorded result, without running it again.** Finishing follows QA and runs no test and no sensor: reuse the last full run of QA, or CI for this commit (or for one that only documentation, phase marks or records follow).
+**Before presenting options, confirm the recorded result, without running it again.** Finishing follows QA and runs no test and no sensor, with one exception, the receipt run of Step 4.1 (its step 2): reuse the last full run of QA, or CI for this commit (or for one that only documentation, phase marks or records follow). A change with no plan or QA behind it has no QA run: reuse the run `verification-before-completion` requires on the delivered commit, and if it is missing run it there before continuing.
 
 **If that run failed, none covers this candidate, or a technical change followed it:**
 ```
@@ -173,12 +173,16 @@ git pull
 # Before merging, without running tests: the commit of the last full run must already hold
 # everything in the base (pulled or local commits alike).
 git merge-base --is-ancestor <base-branch> <verified-commit>
-# Non-zero: do not merge. Return to execution and QA, or use Option 2 only if the repository's
-# CI verifies pull requests. A merge already made is undone with: git reset --keep ORIG_HEAD
+# Non-zero: do not merge. Switch back and bring the base into the feature branch, then return to QA:
+#   git checkout <feature-branch> && git merge <base-branch>
+# (Or use Option 2 only if the repository's CI verifies pull requests.)
 
 # Merge feature branch (always a merge commit: `awm changes list` reads the
 # first-parent history, so a fast-forward would list each code commit as missing)
 git merge --no-ff <feature-branch>
+
+# Only right after the merge above was actually made, undo it with: git reset --keep ORIG_HEAD
+# (without that merge, ORIG_HEAD points somewhere else)
 
 # After the merge
 git branch -d <feature-branch>

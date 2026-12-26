@@ -225,6 +225,25 @@ test('EJE-07: the full suite runs once on the candidate, not on implementation o
   }
 });
 
+test('EJE-07: work with no plan or QA ahead gets one full verification wherever that path ends', () => {
+  const rule = 'With no plan or QA ahead, the commit being delivered IS the candidate: before claiming it done or opening a PR, run the full suite once (a CI run of the same commit counts) and one no-flag `awm sensors run`.';
+  const proof = 'skills/verification-before-completion/SKILL.md';
+  const tdd = 'skills/test-driven-development/SKILL.md';
+  const parallel = 'skills/dispatching-parallel-agents/SKILL.md';
+  for (const [file, from, to] of [
+    [proof, '## Scoping the test gate', '\n## '],
+    [proof, '**Phase gate (RF-5):**', '\n'],
+    ['skills/systematic-debugging/SKILL.md', '3. **Verify Fix**', '\n4. '],
+    [tdd, '### Verify GREEN - Watch It Pass', '\n### '],
+    [tdd, '## Verification Checklist', '\n## '],
+    [parallel, '### 4. Review and Integrate', '\n## '],
+    [parallel, '## Verification', '\n## '],
+    ['skills/receiving-code-review/SKILL.md', '## Implementation Order', '\n## '],
+    ['skills/requesting-code-review/SKILL.md', '**3. Act on feedback:**', '\n## '],
+    [cycle, '## Full suite frequency', '\n## '],
+  ]) pin(file, from, to, [rule]);
+});
+
 test('EJE-07: --fast with no fast sensor is expected wherever skipped is otherwise a stop', () => {
   const expected = 'Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.';
   for (const [file, from, to] of [
@@ -316,6 +335,8 @@ test('B8: authorized design cleanup happens in QA before the candidate is frozen
     'Without permission, keep the pairs.',
     'authorized `completed` screen',
     '`pending` screens, `design-system/` and `.stitch/verification/` stay.',
+    'Never delete a file the plan lists as a manifest source (`sources[].path`): the plan becomes invalid.',
+    'Keep that screen\'s pair, leave its row unchanged and say so.',
     'renew the affected checks and reviews on the new commit before the completion gate.',
   ]);
 });

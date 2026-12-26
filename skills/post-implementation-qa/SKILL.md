@@ -1,6 +1,6 @@
 ---
 name: post-implementation-qa
-version: "2.6.0"
+version: "2.6.1"
 license: Apache-2.0
 description: Use after implementation is complete and before finishing the branch — runs two-track QA (Track A fidelity vs. the plan, Track B plan-agnostic quality lenses), drives a fix loop until clean. Also works standalone when a bug is found independently.
 ---
@@ -294,6 +294,8 @@ Do it after design fidelity was evaluated and before the final checks and the se
    authorized `completed` screen, set its `Artifacts` cell to `retired post-merge · projects/<id>` and
    commit: `chore: retire Stitch design artifacts post-QA before integrating`. `pending` screens,
    `design-system/` and `.stitch/verification/` stay.
+   Never delete a file the plan lists as a manifest source (`sources[].path`): the plan becomes invalid.
+   Keep that screen's pair, leave its row unchanged and say so.
 3. Check that the cleanup diff touches only that, then renew the affected checks and reviews on the new
    commit before the completion gate.
 

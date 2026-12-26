@@ -46,7 +46,8 @@ const producer = [
   'Unmarked historical plans are readable migration inputs, never executable; there is no Task/Tracks or legacy execution option.',
 ];
 const admission = [
-  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.',
+  'Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.',
+  'Add `--verify-sensors` once per plan execution, to the first admission before the first dispatch; an earlier handoff admission of the same HEAD counts. Every later admission (resume, role dispatch, transition) omits it and launches no sensor or test; every other admission condition still applies to each one.',
   'After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA\'s last full run and launch no sensor or test.',
   'Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.',
   '`migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.',
@@ -528,7 +529,12 @@ const closingClauses = [
   ['finishing-a-development-branch', 'step 2 and **Trivial changes (opt-out)** do not.'],
   ['finishing-a-development-branch', 'A `code-changed-after-verification` that names anything besides documentation, phase marks or records is a technical change: return to execution and QA; only a HEAD moved by those goes to step 2.'],
   ['finishing-a-development-branch', 'git merge-base --is-ancestor <base-branch> <verified-commit>\n# Non-zero: do not merge.'],
-  ['finishing-a-development-branch', 'use Option 2 only if the repository\'s\n# CI verifies pull requests. A merge already made is undone with: git reset --keep ORIG_HEAD'],
+  ['finishing-a-development-branch', '# Non-zero: do not merge. Switch back and bring the base into the feature branch, then return to QA:\n#   git checkout <feature-branch> && git merge <base-branch>\n# (Or use Option 2 only if the repository\'s CI verifies pull requests.)'],
+  ['finishing-a-development-branch', '# Only right after the merge above was actually made, undo it with: git reset --keep ORIG_HEAD'],
+  ['finishing-a-development-branch', 'Finishing follows QA and runs no test and no sensor, with one exception, the receipt run of Step 4.1 (its step 2)'],
+  ['finishing-a-development-branch', 'A change with no plan or QA behind it has no QA run: reuse the run `verification-before-completion` requires on the delivered commit, and if it is missing run it there before continuing.'],
+  ['setup-sensors', 'full no-flag run for QA; after QA nothing runs except the single receipt run finishing may need'],
+  ['subagent-driven-development', 'a no-flag full run is the QA gate (RF-5.3–5.5), not the per-slice gate; after QA nothing runs except the single receipt run finishing may need.'],
   ['verification-before-completion', 'A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.'],
   ['verification-before-completion', '`quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag'],
 ];
@@ -541,4 +547,33 @@ test('DOC-02: closing after QA has no dead end and orders no blind merge', () =>
   }
   const finish = read('skills/finishing-a-development-branch/SKILL.md');
   assert.ok(finish.indexOf('git merge-base --is-ancestor') < finish.indexOf('git merge --no-ff'), 'the check precedes the merge');
+  assert.ok(finish.indexOf('git merge --no-ff') < finish.indexOf('git reset --keep ORIG_HEAD'), 'the undo follows the merge it undoes');
+  assert.equal(finish.split('git reset --keep').length, 2, 'one undo order, after the merge');
+  const reviewer = read('skills/subagent-driven-development/code-quality-reviewer-prompt.md').replace(/\s+/g, ' ');
+  const closure = 'For QA closure surfaces, require a no-flag full `awm sensors run` instead; after QA nothing runs except the single receipt run finishing may need.';
+  const check = text => assert.ok(text.includes(closure), 'reviewer prompt: closure surfaces');
+  check(reviewer);
+  assert.throws(() => check(reviewer.replace(closure, '')), /closure surfaces/);
+});
+
+// I2: admission asks for sensor evidence once per plan execution; no other order of the flag, inline or fenced.
+function assertVerifyOnce(text) {
+  assert.deepEqual(text.split('\n').filter(line => line.includes('--verify-sensors')), [`- ${admission[1]}`, `- ${admission[2]}`],
+    'only the once-per-execution clause and the after-QA clause name the flag');
+}
+test('EJE-07: sensors run at the first admission only, never on resume, dispatch or transition', () => {
+  const text = read(admissionPath);
+  assertVerifyOnce(text);
+  for (const mutated of [
+    text.replace('--require-current --json` before first dispatch', '--require-current --verify-sensors --json` before first dispatch'),
+    `${text}\n- On every resume, add \`--verify-sensors\`.\n`,
+    text.replace('once per plan execution, to the first admission before the first dispatch', 'to every admission'),
+    text.replace('omits it and launches no sensor or test', 'repeats it'),
+  ]) {
+    assert.notEqual(mutated, text);
+    assert.throws(() => assertVerifyOnce(mutated), /only the once-per-execution clause/);
+  }
+  const ordered = /plan admit [^\n`]*--verify-sensors/;
+  for (const name of consumers) assert.doesNotMatch(read(`skills/${name}/SKILL.md`), ordered, name);
+  assert.match('run `awm plan admit p.md --verify-sensors` on resume', ordered, 'the detector reads inline commands');
 });
