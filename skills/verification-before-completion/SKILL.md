@@ -196,6 +196,9 @@ awm sensors run --fast    # otherwise
 ### Non-pass is a stop, not an advisory
 
 `fail`, `not_certified`, and `skipped` are all non-pass verdicts. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
+A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.
+`quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag: the sealed results stand, and a
+technical change returns to execution and QA. For `quality-cycle-recovery`, follow the printed `remedy`.
 Continue only when `overall: pass`. For any non-pass, invoke `systematic-debugging`; do not mark the task or
 commit complete and do not advance toward review, QA, retro, or PR. Preserve the distinct JSON
 verdict in the report instead of collapsing it into a generic failure.

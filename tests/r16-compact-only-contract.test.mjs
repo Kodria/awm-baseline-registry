@@ -291,7 +291,8 @@ const referenceContract = {
     "   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
     "   does not stop the phase; a rejection does.",
     "4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.",
-    "5. Certified run only: `awm change new <slug>` (it uses the sealed commit's receipt, so run no sensor),",
+    "5. Certified run only, with no trivial opt-out: create the record even when the plan declares",
+    "   `**Change Record:** ninguno`, and report that. `awm change new <slug>` uses the sealed commit's receipt (run no sensor);",
     "   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and",
     "   `awm change validate --strict`. A `not_certified` run gets no record: say so.",
     "6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.",
@@ -520,4 +521,24 @@ test('DOC-02/RET-05: docs, retro and finishing order no sensor or test run', () 
   const proof = read('skills/verification-before-completion/SKILL.md');
   assert.ok(proof.includes('## After QA closed'), 'completion gate reuses the last full run');
   assert.doesNotMatch(proof, /docs Step 5, finishing \/ Change Record, and any claim/);
+});
+
+const closingClauses = [
+  ['finishing-a-development-branch', 'A certified quality run has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report.'],
+  ['finishing-a-development-branch', 'step 2 and **Trivial changes (opt-out)** do not.'],
+  ['finishing-a-development-branch', 'A `code-changed-after-verification` that names anything besides documentation, phase marks or records is a technical change: return to execution and QA; only a HEAD moved by those goes to step 2.'],
+  ['finishing-a-development-branch', 'git merge-base --is-ancestor <base-branch> <verified-commit>\n# Non-zero: do not merge.'],
+  ['finishing-a-development-branch', 'use Option 2 only if the repository\'s\n# CI verifies pull requests. A merge already made is undone with: git reset --keep ORIG_HEAD'],
+  ['verification-before-completion', 'A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.'],
+  ['verification-before-completion', '`quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag'],
+];
+test('DOC-02: closing after QA has no dead end and orders no blind merge', () => {
+  for (const [name, clause] of closingClauses) {
+    const check = text => assert.ok(text.includes(clause), `${name}: missing ${clause}`);
+    const text = read(`skills/${name}/SKILL.md`);
+    check(text);
+    assert.throws(() => check(text.replace(clause, '')), /missing/);
+  }
+  const finish = read('skills/finishing-a-development-branch/SKILL.md');
+  assert.ok(finish.indexOf('git merge-base --is-ancestor') < finish.indexOf('git merge --no-ff'), 'the check precedes the merge');
 });

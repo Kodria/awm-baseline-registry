@@ -85,7 +85,8 @@ For a sealed run with a plan. Docs, retro and finishing launch no sensor and no 
    phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,
    does not stop the phase; a rejection does.
 4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.
-5. Certified run only: `awm change new <slug>` (it uses the sealed commit's receipt, so run no sensor),
+5. Certified run only, with no trivial opt-out: create the record even when the plan declares
+   `**Change Record:** ninguno`, and report that. `awm change new <slug>` uses the sealed commit's receipt (run no sensor);
    `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and
    `awm change validate --strict`. A `not_certified` run gets no record: say so.
 6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.

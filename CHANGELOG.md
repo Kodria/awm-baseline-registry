@@ -15,6 +15,8 @@ Newest entry on top; append new releases directly below this line.
   destinations the approved write policy grants, then `cycle finish`; no sensor run is needed.
 - `protocol: null` now abandons the opened run: left open it freezes the sensors after the QA mark.
 - The `--fast` `skipped` exception also requires a `reason` not starting with `quality-cycle-`.
+- A certified quality run has no trivial Change Record opt-out; a local merge first checks that the
+  verified commit holds the base.
 
 Versions: development-process 2.5.0, executing-plans 2.4.1, finishing-a-development-branch 2.6.0,
 harness-retro 3.3.0, post-implementation-docs 2.4.0, subagent-driven-development 2.8.1,

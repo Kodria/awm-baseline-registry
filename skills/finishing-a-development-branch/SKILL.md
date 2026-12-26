@@ -117,7 +117,7 @@ present were not authorized; keep them.
 
 #### Step 4.1: Change Record (Options 1 & 2 only)
 
-**Quality run.** WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal, from step 4: it closes the run, commits the audit record and creates the record from the sealed receipt. The narrative and opt-out rules below still apply; step 2 does not run.
+**Quality run.** WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal, from step 4: it closes the run, commits the audit record and creates the record from the sealed receipt. A certified quality run has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report. The narrative rules below still apply; step 2 and **Trivial changes (opt-out)** do not.
 
 **Runs only on the integration paths (Option 1 Merge, Option 2 PR/MR), before the merge/push below. Skip entirely for Options 3 and 4.**
 
@@ -141,7 +141,7 @@ Every integrated change leaves one Change Record (`awm.change-record/v1`) at `do
 
    Never edit the derived fields by hand: validation recomputes them.
 5. **Commit the record** on its own: `git add docs/changes/<file>`, then `git commit -m "docs(changes): add change record <slug>"`. A commit that only touches `docs/changes/` changes neither the derived fields nor what the receipt certifies.
-6. **Validate:** `awm change validate --strict`. Exit 0 → continue. Non-zero → stop: report every diagnostic, and never merge or push past a failing strict validation, in either mode. Fix it and repeat from the step the diagnostic points to: `pending-content`, `field-invalid` or `body-section-missing` → step 4, then commit the fix; `record-uncommitted` → step 5; `code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3; `verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3. Any other code → stop and report it; do not improvise a fix.
+6. **Validate:** `awm change validate --strict`. Exit 0 → continue. Non-zero → stop: report every diagnostic, and never merge or push past a failing strict validation, in either mode. Fix it and repeat from the step the diagnostic points to: `pending-content`, `field-invalid` or `body-section-missing` → step 4, then commit the fix; `record-uncommitted` → step 5; `code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3; `verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3. A `code-changed-after-verification` that names anything besides documentation, phase marks or records is a technical change: return to execution and QA; only a HEAD moved by those goes to step 2. Any other code → stop and report it; do not improvise a fix.
 
 **Trivial changes (opt-out):** only when the plan declares `**Change Record:** ninguno — <razón>`, or, in interactive mode, when the human decides so for a change too small to merit a record (a version bump, a typo). Never choose it on your own judgment, and never after any of steps 2–6 failed: that would turn an inability to certify into an exemption. Make the opt-out commit the branch's last commit, with the reason in the commit body and the trailer `Change-Record: none` in the final paragraph. Commit any pending work first (`git add` and a conventional subject); `--allow-empty` is only for when nothing is pending. Pass the message through a quoted heredoc, so a reason taken from the plan (backticks, `$(…)`) is never run by the shell, and put any attribution trailers (`Co-Authored-By:` and the like) in that same final paragraph, never after it:
 
@@ -170,14 +170,17 @@ git checkout <base-branch>
 # Pull latest
 git pull
 
+# Before merging, without running tests: the commit of the last full run must already hold
+# everything in the base (pulled or local commits alike).
+git merge-base --is-ancestor <base-branch> <verified-commit>
+# Non-zero: do not merge. Return to execution and QA, or use Option 2 only if the repository's
+# CI verifies pull requests. A merge already made is undone with: git reset --keep ORIG_HEAD
+
 # Merge feature branch (always a merge commit: `awm changes list` reads the
 # first-parent history, so a fast-forward would list each code commit as missing)
 git merge --no-ff <feature-branch>
 
-# Run no tests here. If the base brought commits since the last full run, undo the merge
-# and use Option 2 (CI verifies the merged result) or return to QA.
-
-# If the merge is clean and covered
+# After the merge
 git branch -d <feature-branch>
 ```
 
