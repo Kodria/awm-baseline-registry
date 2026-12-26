@@ -8,6 +8,9 @@ no subió `minCliVersion` y no cambió `cli-certification.json`. Con un CLI sin 
 Activar requiere una versión publicada de `agentic-workflow-manager` que incluya `cycle` y la
 aprobación del dueño. Hacerlo en un PR propio, sin deducir ningún valor de `latest`.
 
+Activar requiere además el contenido de R2–R4 del plan (diseño verificable, TDD y revisión
+independiente, documentación, retro y cierre): sin él no se declara `protocols`.
+
 ## Campos y cómo obtener cada valor
 
 Fijar primero `V`, la versión publicada exacta, y comprobarla en un entorno aislado

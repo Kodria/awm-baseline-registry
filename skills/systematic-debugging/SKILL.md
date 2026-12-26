@@ -49,7 +49,14 @@ Use for ANY technical issue:
 
 A diagnosis without a correction ends at `diagnose`. A correction always goes through TDD: with a plan
 (non-trivial fix) or directly (straightforward fix). Decide `plan.required` before writing any plan.
-The rows after `tdd` apply only when debugging is the standalone entry. When another skill invoked it, return to that caller after `tdd`: do not start QA, docs or finishing from here.
+
+The rows after `tdd` apply only when all three hold: debugging is the standalone entry, `awm help cycle`
+exits 0, and `cycle open` returned a protocol (not `protocol: null`). Otherwise they do not apply: after `tdd`
+continue as Phases 4 and 5 say, return to the caller when another skill invoked this one, and start no QA,
+docs or finishing from here.
+When they apply and there is no plan under `docs/plans/`, follow `Planless correction` in the quality cycle
+reference instead of those skills: never send a planless correction to `post-implementation-qa`, which
+delegates it back here.
 
 | Instructions | Step | After |
 |---|---|---|

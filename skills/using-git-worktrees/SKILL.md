@@ -111,11 +111,11 @@ git worktree add "$path" -b "$BRANCH_NAME"
 cd "$path"
 ```
 
-**Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you're working in the current directory instead. Then run setup and baseline tests in place.
+**Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you're working in the current directory instead. Then continue with Step 2, setup and baseline tests in place.
 
 ## Step 2: Transfer the Quality Run
 
-WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` and bind the open run to the workspace you will use (new, existing or current) before changing anything.
+WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md`. Only when the open run negotiated a protocol (not `protocol: null`), bind it to the workspace you will use (new, existing or current) before changing anything.
 
 ## Step 3: Project Setup
 

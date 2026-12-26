@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { compareSemver } from '../scripts/semver.mjs';
-import { assertTableMatchesFlow, flowBlock, stepsWith } from './flow-block.mjs';
+import { assertTableMatchesFlow, flowBlock, statements, stepRows, stepsWith } from './flow-block.mjs';
 
 // R5 (S1) smoke + R1–R4 (S2) content asserts for #80.
 
@@ -197,10 +197,62 @@ test('ENT-01: debugging loads the shared quality reference only when the CLI has
   assert.doesNotMatch(read(SKILL), /awm cycle /, 'cycle verbs live in the shared reference');
 });
 
-test('ENT-01: invoked debugging returns to its caller instead of starting the lifecycle', () => {
-  const clause = 'The rows after `tdd` apply only when debugging is the standalone entry. When another skill invoked it, return to that caller after `tdd`: do not start QA, docs or finishing from here.';
-  const check = (text) => assert.ok(section(text, ROUTE_INDEX).includes(clause), 'Route Index must bound the rows after tdd');
+// Exact statements: inverting, dropping or adding a routing rule must be a deliberate contract change.
+const ROUTE_PROSE = [
+  "A diagnosis without a correction ends at `diagnose`. A correction always goes through TDD: with a plan",
+  "(non-trivial fix) or directly (straightforward fix). Decide `plan.required` before writing any plan.",
+  "The rows after `tdd` apply only when all three hold: debugging is the standalone entry, `awm help cycle`",
+  "exits 0, and `cycle open` returned a protocol (not `protocol: null`). Otherwise they do not apply: after `tdd`",
+  "continue as Phases 4 and 5 say, return to the caller when another skill invoked this one, and start no QA,",
+  "docs or finishing from here.",
+  "When they apply and there is no plan under `docs/plans/`, follow `Planless correction` in the quality cycle",
+  "reference instead of those skills: never send a planless correction to `post-implementation-qa`, which",
+  "delegates it back here.",
+  "WHEN `awm help cycle` exits 0, read `../development-process/references/quality-cycle.md` before Phase 1; otherwise nothing changes.",
+];
+const FAILING_TEST_FIRST = [
+  "1. **Create Failing Test Case**",
+  "   - Simplest possible reproduction",
+  "   - Automated test if possible",
+  "   - One-off test script if no framework",
+  "   - MUST have before fixing",
+  "   - Use the `test-driven-development` skill for writing proper failing tests",
+];
+const DEBUG_STEPS = [
+  "diagnose | debugging |  | write-plan+tdd | once | \"always\" | required",
+  "write-plan | planning | diagnose | tdd | once | {\"all\":[\"change.required\",\"plan.required\"]} | conditional",
+  "tdd | execution | diagnose+write-plan |  | round | \"change.required\" | conditional",
+  "qa | qa | tdd |  | round | \"change.required\" | conditional",
+  "docs | docs | qa |  | once | {\"all\":[\"change.required\",\"docs.required\"]} | conditional",
+  "retro | retro | qa+docs |  | once | {\"all\":[\"change.required\",\"retro.required\"]} | conditional",
+  "finishing | close | qa+docs+retro |  | once | {\"all\":[\"change.required\",\"delivery.integrate\"]} | conditional",
+];
+
+const routeProse = (text) => statements(text, ROUTE_INDEX)
+  .slice(0, statements(text, ROUTE_INDEX).indexOf('<!-- AWM:FLOW v1 -->'))
+  .filter((line) => !line.startsWith('|'));
+
+test('ENT-01: the rows after tdd are gated and a planless correction never loops back to QA', () => {
+  const check = (text) => assert.deepEqual(routeProse(text), ROUTE_PROSE, 'Route Index rules');
   const text = read(SKILL);
   check(text);
-  assert.throws(() => check(mutated(text, clause, '')), /bound the rows after tdd/);
+  for (const [from, to] of [
+    ['A correction always goes through TDD', 'A correction may go through TDD'],
+    ['debugging is the standalone entry, ', ''],
+    ['never send a planless correction', 'send a planless correction'],
+  ]) assert.throws(() => check(mutated(text, from, to)), /Route Index rules/, from);
+});
+
+test('ENT-01: the debugging flow index is pinned step by step', () => {
+  assert.deepEqual(stepRows(flowBlock(read(SKILL))), DEBUG_STEPS);
+});
+
+test('ENT-01: Phase 4 keeps the failing test mandatory', () => {
+  const step1 = (text) => {
+    const lines = statements(text, '### Phase 4: Implementation');
+    return lines.slice(lines.indexOf(FAILING_TEST_FIRST[0]), lines.indexOf('2. **Implement Single Fix**'));
+  };
+  const text = read(SKILL);
+  assert.deepEqual(step1(text), FAILING_TEST_FIRST);
+  assert.throws(() => assert.deepEqual(step1(mutated(text, 'MUST have before fixing', 'Optional')), FAILING_TEST_FIRST));
 });

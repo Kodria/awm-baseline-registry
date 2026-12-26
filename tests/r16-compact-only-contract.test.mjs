@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as installedAcceptance from './installed-admission-acceptance.mjs';
 import { compareSemver } from '../scripts/semver.mjs';
-import { assertTableMatchesFlow, flowBlock } from './flow-block.mjs';
+import { assertTableMatchesFlow, flowBlock, statements, stepRows } from './flow-block.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(path.join(root, file), 'utf8');
@@ -211,59 +211,110 @@ test('RED semantic mutations remove each exact normative rule and every consumer
 
 // R1 (quality evidence): entry routes and the one shared condition for the quality cycle.
 const cycleRef = 'skills/development-process/references/quality-cycle.md';
-const cycleClauses = {
+// Exact statements, per section: removing, inverting or adding one must be a deliberate contract change.
+const referenceContract = {
   '## Availability': [
-    'This file applies only when `awm help cycle` exits 0.',
-    'Neither `awm cycle --help`, which exits 0 on any CLI, nor the word "cycle" in `awm --help` proves it.',
-    'Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.',
+    "This file applies only when `awm help cycle` exits 0.",
+    "Neither `awm cycle --help`, which exits 0 on any CLI, nor the word \"cycle\" in `awm --help` proves it.",
+    "Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.",
   ],
   '## Entry check': [
-    'At a direct or orchestrated entry run `awm preflight --require-current` once per session; it runs no sensor.',
-    'When its `entry` check reports instructions changed since the session started, ask for a new session before dispatching.',
-    'Rereading the files, your own statement or an earlier receipt does not prove a reload.',
-    'When the entry is only unverified, keep the conversation and the draft, and claim no reload.',
+    "At a direct or orchestrated entry run `awm preflight --require-current` once per session; it runs no sensor.",
+    "When its `entry` check reports instructions changed since the session started, ask for a new session before dispatching.",
+    "Rereading the files, your own statement or an earlier receipt does not prove a reload.",
+    "When the entry is only unverified, keep the conversation and the draft, and claim no reload.",
   ],
   '## Open once': [
-    '`protocol: null`: no registry negotiates the protocol; stay in historical mode and ignore the `runId`.',
-    '`incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.',
-    'Never open a second run for the same work.',
+    "For work that will change behavior, run `awm cycle open --flow <development-process|systematic-debugging>`",
+    "once, in the checkout where you start (add `--base <ref>` when the branch delivers elsewhere than the default).",
+    "- `protocol: quality-evidence/v1`: keep the `runId` in your report and handoff. Continue it with",
+    "  `awm cycle resume --run <id>` from its bound checkout.",
+    "- `protocol: null`: no registry negotiates the protocol; stay in historical mode and ignore the `runId`.",
+    "- `incompatible-pair`: stop before any dispatch and follow the printed remedy; never fall back to historical mode.",
+    "- Any other error: report it once; it adds no phase block.",
+    "Never open a second run for the same work.",
   ],
   '## Bind the workspace': [
-    'awm cycle bind --run <id> --worktree <root>',
-    'Bind before the first change, also when you stay in the current checkout.',
-    '`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.',
+    "Bind only a run whose `open` returned a protocol. Once the workspace is chosen or created, run from the starting checkout:",
+    "```",
+    "awm cycle bind --run <id> --worktree <root>",
+    "```",
+    "then `awm cycle resume --run <id>` from `<root>`. Bind before the first change, also when you stay in the current checkout.",
+    "The starting checkout keeps no second copy of the run.",
+    "`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.",
+  ],
+  '## Record route facts': [
+    "Record each route decision before acting on it, with the fact names of the skill's `AWM:FLOW` block:",
+    "```",
+    "echo '{\"type\":\"route\",\"operationId\":\"plan.required.1\",\"data\":{\"fact\":\"plan.required\",\"value\":true}}' | awm cycle observe --run <id>",
+    "```",
+    "Use a new `operationId` for a changed decision. Record only what was decided or seen; a fact nobody",
+    "recorded stays unknown. A declaration can add obligations, never remove them.",
+  ],
+  '## Planless correction': [
+    "For a standalone debugging run that negotiated a protocol and has no plan under `docs/plans/`. Do not invoke",
+    "`post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted",
+    "plan, and QA would send the work back to `systematic-debugging`.",
+    "1. Commit everything, then run `awm sensors run` on that commit.",
+    "2. Get two clean reviews of the branch from different reviewers, neither the implementer. Reserve each with",
+    "   `awm cycle reserve --run <id> --scope branch --phase qa --role <fidelity|quality-lens> --implementer <parent|dispatchId>`,",
+    "   start its prompt with the printed header and ask it to end with the `AWM-VERDICT/1` line. `fidelity` checks",
+    "   the root cause and the failing test.",
+    "3. `awm cycle seal --run <id>`, without `--plan`.",
+    "4. `awm cycle finish --run <id> --phase close`, then follow the `next` it prints and deliver as the owner decides.",
   ],
   '## Write policy': [
-    '`awm cycle policy propose --file <path>` writes nothing and prints the approval digest.',
-    'Run `awm cycle policy accept --file <path> --approve <digest>` only with the owner\'s explicit approval of that exact content, before QA.',
+    "`awm cycle policy propose --file <path>` writes nothing and prints the approval digest.",
+    "Run `awm cycle policy accept --file <path> --approve <digest>` only with the owner's explicit approval of that exact content, before QA.",
+    "Without it, no guide is writable after QA.",
   ],
 };
 function assertCycleReference(text) {
-  for (const [heading, clauses] of Object.entries(cycleClauses)) requireClauses(text, heading, clauses);
+  assert.deepEqual(text.split('\n').filter((line) => line.startsWith('## ')), Object.keys(referenceContract), 'reference sections');
+  for (const [heading, lines] of Object.entries(referenceContract)) assert.deepEqual(statements(text, heading), lines, heading);
 }
 test('ENT-01: the quality cycle condition and its entry rules live in one shared reference', () => {
   const text = read(cycleRef);
   assertCycleReference(text);
-  for (const clauses of Object.values(cycleClauses)) {
-    for (const clause of clauses) assert.throws(() => assertCycleReference(text.replace(clause, '')), /missing normative clause/, clause);
-  }
+  assert.throws(() => assertCycleReference(text.replace('Never open a second run', 'Open a second run')), /Open once/);
+  assert.throws(() => assertCycleReference(`${text}\n## Extra\n\nAlso open on any CLI.\n`), /reference sections/);
 });
 
 const gate = 'WHEN `awm help cycle` exits 0, ';
 const entries = [
-  ['development-process', '## Harness Preflight (advisory at entry)', 'references/quality-cycle.md'],
-  ['brainstorming', '## Hard Gate', '../development-process/references/quality-cycle.md'],
-  ['writing-plans', '## Overview', '../development-process/references/quality-cycle.md'],
-  ['using-git-worktrees', '## Step 2: Transfer the Quality Run', '../development-process/references/quality-cycle.md'],
+  ['development-process', '## Harness Preflight (advisory at entry)',
+    `${gate}read \`references/quality-cycle.md\` and apply it before routing; otherwise nothing changes.`],
+  ['brainstorming', '## Hard Gate',
+    `${gate}read \`../development-process/references/quality-cycle.md\` before the first question.`],
+  ['writing-plans', '## Overview',
+    `${gate}read \`../development-process/references/quality-cycle.md\` before authoring (entry check, one run per piece of work).`],
+  ['using-git-worktrees', '## Step 2: Transfer the Quality Run',
+    `${gate}read \`../development-process/references/quality-cycle.md\`. Only when the open run negotiated a protocol (not \`protocol: null\`), bind it to the workspace you will use (new, existing or current) before changing anything.`],
 ];
 test('ENT-01: direct and orchestrated entries reach the shared reference and never call cycle ungated', () => {
-  for (const [name, heading, link] of entries) {
+  for (const [name, heading, line] of entries) {
     const text = read(`skills/${name}/SKILL.md`);
-    const clause = `${gate}read \`${link}\``;
-    requireClauses(text, heading, [clause]);
-    assert.throws(() => requireClauses(text.replace(clause, ''), heading, [clause]), /missing normative clause/, name);
+    const check = (candidate) => {
+      assert.ok(statements(candidate, heading).includes(line), `${name}: missing gate line`);
+      assert.deepEqual(candidate.split('\n').filter((each) => each.includes('quality-cycle.md')), [line], `${name}: one gated reference`);
+    };
+    check(text);
+    assert.throws(() => check(text.replace(line, line.replace('before', 'after'))), /missing gate line/, name);
     assert.doesNotMatch(text, /awm cycle /, `${name}: cycle verbs belong to the shared reference`);
   }
+});
+
+test('ENT-01: every workspace path goes through the run hand-off before setup', () => {
+  const text = read('skills/using-git-worktrees/SKILL.md');
+  assert.deepEqual(statements(text, '## Step 2: Transfer the Quality Run'), [entries[3][2]]);
+  const check = (candidate) => {
+    assert.equal([...candidate.matchAll(/skip to Step 2\b/gi)].length, 3, 'skips land on Step 2');
+    assert.doesNotMatch(candidate, /skip to Step 3/i);
+    assert.ok(candidate.includes('\n**Sandbox fallback:** If `git worktree add` fails with a permission error (sandbox denial), tell the user the sandbox blocked worktree creation and you\'re working in the current directory instead. Then continue with Step 2, setup and baseline tests in place.\n'), 'sandbox fallback passes Step 2');
+  };
+  check(text);
+  assert.throws(() => check(text.replace('skip to Step 2', 'skip to Step 3')));
+  assert.throws(() => check(text.replace('continue with Step 2, setup', 'continue with setup')), /sandbox fallback/);
 });
 
 test('ENT-01: a voice entry keeps the conversation, the alternatives and the approval', () => {
@@ -280,9 +331,17 @@ function assertLifecycleIndex(text) {
   // Every skill the lifecycle table routes to has a step; an added route needs an index entry.
   const rows = section(text, '## Lifecycle State').split('\n').filter((line) => line.startsWith('|')).slice(2);
   for (const row of rows) assert.match(row.split('|')[4] ?? '', /`[a-z0-9.-]+`/, `route without step: ${row}`);
-  const step = (id) => flow.steps.find((each) => each.id === id);
-  assert.ok(step('brainstorming'), 'brainstorming stays in the index');
-  for (const id of ['writing-plans', 'execution', 'qa', 'docs', 'retro', 'finishing']) assert.equal(step(id)?.kind, 'required', id);
+  assert.equal(flow.revision, 1);
+  assert.deepEqual(stepRows(flow), [
+    "brainstorming | design |  | ui-design+writing-plans | once | {\"not\":\"design.available\"} | conditional",
+    "ui-design | design | brainstorming | writing-plans | once | \"ui.changed\" | conditional",
+    "writing-plans | planning | brainstorming+ui-design |  | once | \"always\" | required",
+    "execution | execution | writing-plans |  | slice | \"always\" | required",
+    "qa | qa | execution |  | round | \"always\" | required",
+    "docs | docs | qa |  | once | \"always\" | required",
+    "retro | retro | docs |  | once | \"always\" | required",
+    "finishing | close | retro |  | once | \"always\" | required",
+  ]);
 }
 test('ENT-01: the development flow index matches the Lifecycle State table', () => {
   const text = read('skills/development-process/SKILL.md');

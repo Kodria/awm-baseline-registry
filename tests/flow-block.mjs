@@ -50,3 +50,23 @@ export function truth(when, facts) {
 }
 
 export const stepsWith = (flow, facts, value) => flow.steps.filter((step) => truth(step.when, facts) === value).map((step) => step.id);
+
+/** Non-blank lines under `heading`, up to the next heading of the same or a higher level outside a fence. */
+export function statements(text, heading) {
+  const lines = text.split('\n');
+  const start = lines.indexOf(heading);
+  assert.ok(start >= 0, `missing section ${heading}`);
+  const level = heading.match(/^#+/)[0].length;
+  const body = [];
+  let fenced = false;
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('```')) fenced = !fenced;
+    else if (!fenced && /^#+ /.test(line) && line.match(/^#+/)[0].length <= level) break;
+    if (line.trim()) body.push(line);
+  }
+  return body;
+}
+
+/** One compact row per step: id, phase, after, alternatives, repeat, when, kind. */
+export const stepRows = (flow) => flow.steps.map((step) =>
+  [step.id, step.phase, step.after.join('+'), step.alternatives.join('+'), step.repeat, JSON.stringify(step.when), step.kind].join(' | '));

@@ -28,7 +28,7 @@ Never open a second run for the same work.
 
 ## Bind the workspace
 
-Once the workspace is chosen or created, run from the starting checkout:
+Bind only a run whose `open` returned a protocol. Once the workspace is chosen or created, run from the starting checkout:
 
 ```
 awm cycle bind --run <id> --worktree <root>
@@ -48,6 +48,20 @@ echo '{"type":"route","operationId":"plan.required.1","data":{"fact":"plan.requi
 
 Use a new `operationId` for a changed decision. Record only what was decided or seen; a fact nobody
 recorded stays unknown. A declaration can add obligations, never remove them.
+
+## Planless correction
+
+For a standalone debugging run that negotiated a protocol and has no plan under `docs/plans/`. Do not invoke
+`post-implementation-qa`, `post-implementation-docs` or `finishing-a-development-branch`: they need an admitted
+plan, and QA would send the work back to `systematic-debugging`.
+
+1. Commit everything, then run `awm sensors run` on that commit.
+2. Get two clean reviews of the branch from different reviewers, neither the implementer. Reserve each with
+   `awm cycle reserve --run <id> --scope branch --phase qa --role <fidelity|quality-lens> --implementer <parent|dispatchId>`,
+   start its prompt with the printed header and ask it to end with the `AWM-VERDICT/1` line. `fidelity` checks
+   the root cause and the failing test.
+3. `awm cycle seal --run <id>`, without `--plan`.
+4. `awm cycle finish --run <id> --phase close`, then follow the `next` it prints and deliver as the owner decides.
 
 ## Write policy
 
