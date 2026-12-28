@@ -1,10 +1,9 @@
 // Review, design cleanup, seal, docs, retro and close through the real `awm cycle`, with this registry's
 // installed templates. After the seal nothing empirical may be asked for or launched.
 //
-// PRERELEASE SOURCE EVIDENCE ONLY. No published CLI ships `cycle`, so the binary is compiled from one
-// pinned commit of Kodria/agentic-workflow. This is not a published or certified pair, the registry
-// fixture declares `protocols` although the registry itself does not, and no model takes part: the
-// workers are synthetic and only return what the installed template asks them to return.
+// Use the published CLI and the actual registry manifest. Synthetic reviewers return
+// only what the installed templates request. No model calls are made.
+import { readCliCertification } from '../scripts/cli-certification.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -17,8 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = process.env.AWM_QE_ACCEPTANCE === '1';
 const bin = process.env.AWM_QE_CLI_BIN;
-const commit = process.env.AWM_QE_SOURCE_COMMIT;
-const pending = !required && !bin && 'PENDING: needs AWM_QE_CLI_BIN and AWM_QE_SOURCE_COMMIT (CLI compiled from source)';
+const pending = !required && !bin && 'PENDING: needs the certified npm CLI in AWM_QE_CLI_BIN';
 
 const PLAN = 'docs/plans/feature.md';
 const SESSION = 'b1946ac9-2492-4d7e-8f5a-7c9d0e1f2a3b';
@@ -54,20 +52,20 @@ const empirical = argv => argv.includes('--verify-sensors') || (argv[0] === 'sen
 const GUIDE = 'docs/guides/feature.md';
 const LEARNING = 'docs/learnings.md';
 
-/** The CLI under test is the pinned source build, never an installed package. */
-function sourceCli() {
-  assert.ok(bin && commit, 'the required job must provide the CLI compiled from the pinned source');
-  assert.match(commit, /^[a-f0-9]{40}$/);
+function installedCli() {
+  assert.ok(bin, 'the required job must provide the installed CLI');
   const cli = realpathSync(bin);
-  assert.ok(cli.endsWith(path.join('cli', 'dist', 'src', 'index.js')), 'the CLI under test is a source build, not an installed package');
-  assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(cli, '../../..'), encoding: 'utf8' }).trim(), commit);
-  process.stderr.write(`PRERELEASE source=${commit}; not a published or certified pair\n`);
+  const { certified } = readCliCertification(root);
+  const run = args => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 15_000 }).trim();
+  assert.equal(process.env.AWM_INSTALLED_CLI_VERSION, certified.version);
+  assert.equal(run(['--version']), certified.version);
+  assert.equal(JSON.parse(run(['model-policy', 'contract', '--json'])).protocolDigest, certified.protocolDigest);
   return cli;
 }
 
 /** An installed registry, a consumer project and one quality run bound to its worktree, in a throwaway home. */
 function fixture(body_) {
-  const cli = sourceCli();
+  const cli = installedCli();
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'awm-qe-')));
   try {
     const home = path.join(sandbox, 'home');
@@ -97,12 +95,12 @@ function fixture(body_) {
     };
     const put = (dir, file, content) => { mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); writeFileSync(path.join(dir, file), content); };
 
-    // The installed registry: this checkout's content. Only the fixture manifest declares the protocol.
+    // The installed registry: this checkout's content.
     for (const entry of ['skills', 'sensor-packs', 'bundles', 'catalog.json', 'awm-registry.json']) {
       cpSync(path.join(root, entry), path.join(registry, entry), { recursive: true, filter: file => !file.includes('__pycache__') });
     }
     const manifest = JSON.parse(readFileSync(path.join(registry, 'awm-registry.json'), 'utf8'));
-    writeFileSync(path.join(registry, 'awm-registry.json'), JSON.stringify({ ...manifest, protocols: ['quality-evidence/v1'] }));
+    assert.ok(manifest.protocols?.includes('quality-evidence/v1'), 'the installed registry must declare quality-evidence/v1');
     git(registry, 'init', '-q');
     git(registry, 'add', '-A');
     git(registry, 'commit', '-q', '-m', 'chore: candidate content');
@@ -118,6 +116,7 @@ function fixture(body_) {
     assert.equal(awm(repo, ['help', 'cycle']).status, 0);
     const opened = ok(repo, ['cycle', 'open', '--flow', 'development-process']);
     assert.equal(opened.protocol, 'quality-evidence/v1');
+    assert.equal(opened.flow.state, 'selected');
     const runId = opened.runId;
     git(repo, 'worktree', 'add', '-q', '-b', 'work', bound);
     ok(repo, ['cycle', 'bind', '--run', runId, '--worktree', bound]);
@@ -240,7 +239,7 @@ function fixture(body_) {
   }
 }
 
-test('review, cleanup, seal and the phases after it with the installed templates and the prerelease source CLI', { skip: pending, timeout: 600_000 }, () => {
+test('review, cleanup, seal and the phases after it with the installed templates and the certified npm CLI', { skip: pending, timeout: 600_000 }, () => {
   fixture(({ sandbox, registry, repo, bound, counter, env, git, awm, ok, put, runId, launches, requests, installed, accepted, reserveAs, obey, answer, seal, cursorReview, preSeal, review, body, approve, implement }) => {
     // The write policy is approved before QA: the only two documents the later phases may write.
     const proposal = path.join(sandbox, 'policy.json');
@@ -576,7 +575,7 @@ test('mandatory sensors keep blocking: no receipt, a failing sensor and an inval
 
 test('the round gate launches no unscoped suite, whether the test sensor is fast or not', { skip: pending, timeout: 600_000 }, () => {
   assert.match(readFileSync(path.join(root, DISPATCH_REF), 'utf8'), /when both selectors would launch a full suite, do not run either command/);
-  const cli = sourceCli();
+  const cli = installedCli();
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'awm-round-')));
   try {
     const counter = path.join(sandbox, 'launches');
@@ -622,7 +621,7 @@ test('the round gate launches no unscoped suite, whether the test sensor is fast
 });
 
 test('the real quality plan validates, and pointing its Stitch source back at finishing does not', { skip: pending, timeout: 600_000 }, () => {
-  const cli = sourceCli();
+  const cli = installedCli();
   const plan = 'docs/plans/2026-12-23-quality-evidence-skills-plan.md';
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'awm-plan-')));
   try {

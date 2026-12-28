@@ -1,4 +1,5 @@
 {
-  "minCliVersion": "9.23.0",
+  "minCliVersion": "9.25.0",
+  "protocols": ["quality-evidence/v1"],
   "projectContextSchema": 1
 }

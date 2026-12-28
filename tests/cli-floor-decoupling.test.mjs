@@ -37,6 +37,12 @@ function rejects(overrides, pattern) {
   finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
+test('quality evidence requires a CLI that supports cycle, independent of the certification pin', () => {
+  const manifest = JSON.parse(readFileSync(path.join(root, 'awm-registry.json'), 'utf8'));
+  assert.ok(manifest.protocols?.includes('quality-evidence/v1'));
+  assert.ok(satisfiesFloor(manifest.minCliVersion, '9.25.0'), 'the first published cycle CLI is 9.25.0');
+});
+
 test('the shipped record declares a certified CLI at or above the floor and controls below it', () => {
   const certification = readCliCertification(root);
   const floor = JSON.parse(readFileSync(path.join(root, 'awm-registry.json'), 'utf8')).minCliVersion;

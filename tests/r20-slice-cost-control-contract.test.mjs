@@ -55,7 +55,6 @@ test('RF-6.3 / RF-1.5: minCliVersion and certifiedCli are at least FIRST_CLI_WIT
     `minCliVersion ${registry.minCliVersion} must be >= ${FIRST_CLI_WITH_SLICE_COST}`);
   assert.ok(compareSemver(cert.certifiedCli.version, registry.minCliVersion, 'certifiedCli.version', 'minCliVersion') >= 0,
     `certifiedCli.version ${cert.certifiedCli.version} must be >= minCliVersion`);
-  assert.equal(cert.certifiedCli.version, '9.23.0', 'certifiedCli must be re-certified to 9.23.0');
   assert.match(cert.certifiedCli.sourceSha, /^[a-f0-9]{40}$/);
   assert.match(cert.certifiedCli.protocolDigest, /^[a-f0-9]{64}$/);
 
