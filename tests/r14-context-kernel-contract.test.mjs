@@ -15,7 +15,7 @@ const expectedCorpus = Object.freeze({
   'CONSTITUTION.md': [30164, 'db8751796453223e27357bf0593d84e83c0bc00d2700d05bff531e9c030723b7'],
   'CLAUDE.md': [4539, '444f00ac58d96acf8d7cdbff909388279a1a46238ad83ba8fd2b63af6d5e6d22'],
 });
-const expectedManifest = Object.freeze({ minCliVersion: '9.10.2', projectContextSchema: 1 });
+const expectedManifest = Object.freeze({ minCliVersion: '9.25.0', projectContextSchema: 1, protocols: ['quality-evidence/v1'] });
 const fullContextTriggers = Object.freeze([
   'second-context-request', 'missing-or-invalid-indexed-source', 'selection-uncertain',
   'security-or-robustness', 'root-configuration', 'public-contract',
@@ -68,9 +68,10 @@ function assertFrozenCorpus(base = legacyRoot) {
 }
 
 function assertManifest(manifest) {
-  assert.deepEqual(Object.keys(manifest).sort(), Object.keys(expectedManifest).sort(), 'registry manifest must retain the published Context Kernel fields');
+  assert.deepEqual(Object.keys(manifest).sort(), Object.keys(expectedManifest).sort(), 'registry manifest must retain exactly the published fields');
   assert.equal(manifest.projectContextSchema, expectedManifest.projectContextSchema, 'registry manifest must retain the published Context Kernel schema');
-  assert.ok(compareSemver(manifest.minCliVersion, expectedManifest.minCliVersion) >= 0, 'registry floor must not predate the published Context Kernel contract');
+  assert.deepEqual(manifest.protocols, expectedManifest.protocols, 'registry manifest must declare the approved quality protocol');
+  assert.ok(compareSemver(manifest.minCliVersion, expectedManifest.minCliVersion) >= 0, 'registry floor must support the published quality cycle');
 }
 
 function readInventory() {
@@ -195,9 +196,12 @@ function assertBoundedRoleConsumer(source, name) {
     `${name} must delegate retrieval rules to the canonical reference`);
 }
 
-test('R3.1: registry manifest declares only the published Context Kernel v1 contract', () => {
+test('R3.1: registry manifest preserves Context Kernel v1 alongside quality-evidence/v1', () => {
   const manifest = JSON.parse(readFileSync(path.join(root, 'awm-registry.json'), 'utf8'));
   assertManifest(manifest);
+  assert.throws(() => assertManifest({ ...manifest, protocols: [] }), /approved quality protocol/);
+  assert.throws(() => assertManifest({ ...manifest, extra: true }), /exactly the published fields/);
+  assert.throws(() => assertManifest({ ...manifest, minCliVersion: '9.24.3' }), /published quality cycle/);
   assert.throws(() => assertManifest({ ...expectedManifest, projectContextSchema: 2 }), /published Context Kernel schema/);
 });
 

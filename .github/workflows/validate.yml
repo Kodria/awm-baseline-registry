@@ -78,27 +78,6 @@ jobs:
       - run: node tests/r11-process-lifecycle-cli-acceptance.mjs
       - run: node tests/r15-compact-slices-contract.test.mjs
       - run: node tests/r16-compact-only-contract.test.mjs
-      # PRERELEASE SOURCE EVIDENCE, not a published or certified pair: `awm cycle`
-      # is not on npm yet, so the review, cleanup and seal cases run against a CLI
-      # compiled here from one pinned public commit. cli-certification.json is
-      # untouched and every certified-pair step keeps using the published CLI.
-      - name: Build the prerelease CLI from pinned source (not a certified pair)
-        env:
-          AWM_QE_SOURCE_COMMIT: a6ac322a715aad88f2b5894d58458fb13511843c
-        run: |
-          set -euo pipefail
-          source="$RUNNER_TEMP/quality-cli-source"
-          git init --quiet "$source"
-          git -C "$source" fetch --quiet --depth 1 https://github.com/Kodria/agentic-workflow.git "$AWM_QE_SOURCE_COMMIT"
-          git -C "$source" checkout --quiet --detach FETCH_HEAD
-          test "$(git -C "$source" rev-parse HEAD)" = "$AWM_QE_SOURCE_COMMIT"
-          cd "$source/cli"
-          npm ci
-          npm run native:build
-          npm run build
-          node dist/src/index.js help cycle > /dev/null
-          echo "AWM_QE_CLI_BIN=$source/cli/dist/src/index.js" >> "$GITHUB_ENV"
-          echo "AWM_QE_SOURCE_COMMIT=$AWM_QE_SOURCE_COMMIT" >> "$GITHUB_ENV"
       - name: Prepare the old CLI negative control
         run: |
           npm install --global npm@10.8.3
@@ -109,6 +88,7 @@ jobs:
           AWM_QE_ACCEPTANCE: "1"
         run: |
           export AWM_R16_OLD_CLI_BIN="$RUNNER_TEMP/r16-old-cli/node_modules/.bin/awm"
+          export AWM_QE_CLI_BIN="$(command -v awm)"
           npm run test:compact-cli
       - run: node --test tests/r2b-routing-consumer-contract.test.mjs
       - name: Paired certified CLI routing acceptance (declared pair + unmodified negative control)

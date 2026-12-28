@@ -1,46 +1,55 @@
-# Activación de `quality-evidence/v1` (posterior a la publicación del CLI)
+# Activación de `quality-evidence/v1`
 
-Este registry trae las instrucciones del ciclo de calidad **sin activarlas**: no declara `protocols`,
-no subió `minCliVersion` y no cambió `cli-certification.json`. Con un CLI sin el comando `cycle`
-(9.24.3 y anteriores) el recorrido no cambia. La condición está en
-`skills/development-process/references/quality-cycle.md`.
+El primer tag del registry que incluya este cambio activa el protocolo en los
+clientes que lo instalen. El registry `v4.15.0` ya incluía las instrucciones R1–R4
+y todavía usaba el recorrido anterior. La decisión la toma el CLI al abrir el
+ciclo, como se describe en
+[quality-cycle.md](../skills/development-process/references/quality-cycle.md).
 
-Activar requiere una versión publicada de `agentic-workflow-manager` que incluya `cycle` y la
-aprobación del dueño. Hacerlo en un PR propio, sin deducir ningún valor de `latest`.
+## Pareja publicada
 
-Activar requiere además el contenido de R2–R4 del plan (diseño verificable, TDD y revisión
-independiente, documentación, retro y cierre): sin él no se declara `protocols`.
+- `awm-registry.json` declara `protocols: ["quality-evidence/v1"]`. El mínimo
+  es `9.25.0`, primera versión publicada con `awm help cycle`. En `9.24.3`
+  ese comando termina con código 1.
+- `cli-certification.json` identifica el CLI probado. Al activar se certificó
+  `9.25.0` con el `gitHead` del paquete npm, el commit de su tag y el
+  `protocolDigest` de `awm model-policy contract --json`. El mínimo y la
+  versión certificada pueden evolucionar por separado.
+- Los controles negativos de admisión y enrutamiento conservan sus versiones.
+  La CI de PR y el trabajo que emite el tag ejercitan el binario publicado
+  con una copia del manifiesto real. La aceptación comprueba que `cycle open
+  --flow development-process` negocia el protocolo y devuelve
+  `flow.state = selected`. Los dictámenes de prueba son sintéticos.
 
-## Campos y cómo obtener cada valor
+## Actualizar un entorno
 
-Fijar primero `V`, la versión publicada exacta, y comprobarla en un entorno aislado
-(`HOME`, `USERPROFILE` y `AWM_HOME` temporales): `npm i --prefix <tmp> agentic-workflow-manager@V`,
-y `<tmp>/node_modules/.bin/awm help cycle` debe salir 0 (en 9.24.3 sale 1).
+1. Terminar los ciclos abiertos antes de cambiar la pareja. Si hay que recuperar
+   uno, restaurar la versión y el commit de registry que registró al abrirse.
+   Instalar primero el CLI compatible y después actualizar el registry.
+2. Verificar los pins con `awm registry list`. Con CLI compatible, ejecutar
+   `awm update --yes` y abrir una sesión nueva. Comprobar `awm --version`,
+   `awm help cycle` y `awm preflight --require-current` en el proyecto.
+   Las instalaciones por copia requieren resincronizar las copias.
+3. Para autorizar escrituras de guías y retro, proponer la política antes de QA
+   con `awm cycle policy propose --file <path>`. Solo con aprobación del contenido
+   exacto usar `awm cycle policy accept --file <path> --approve <digest>`.
+   Este PR no concede permisos. En este repositorio los `SKILL.md` son técnicos.
+4. La certificación local requiere un ciclo sellado y cerrado. Este registry
+   mantiene el opt-out de sensores. Su cierre limitado se registra como
+   `not_certified`. El protocolo local no controla merges externos.
 
-| Archivo y campo | Valor | Cómo se obtiene |
-|---|---|---|
-| `cli-certification.json` `certifiedCli.version` | `V` | La versión comprobada arriba |
-| `cli-certification.json` `certifiedCli.sourceSha` | SHA de 40 caracteres | `npm view agentic-workflow-manager@V gitHead` (así coincide el par 9.23.0 vigente) |
-| `cli-certification.json` `certifiedCli.protocolDigest` | sha256 | Campo `protocolDigest` de `awm model-policy contract --json` con el binario instalado |
-| `awm-registry.json` `minCliVersion` | primera versión publicada con `cycle` | `npm view agentic-workflow-manager versions` y la comprobación de `awm help cycle` |
-| `awm-registry.json` `protocols` | `["quality-evidence/v1"]` | Literal |
+## Reproducir la aceptación
 
-`negativeControls` no cambia: ambos deben seguir por debajo del nuevo mínimo.
-
-## Validación
+En un entorno aislado con Node 24, npm 10.8.3, Git y los binarios de npm
+instalados como en [validate.yml](../.github/workflows/validate.yml), usar el
+CLI certificado en PATH y el control antiguo de admisión en `AWM_R16_OLD_CLI_BIN`.
 
 ```bash
 node scripts/cli-certification.mjs
-node scripts/cli-certification.mjs --assert-floor V
+node scripts/cli-certification.mjs --assert-floor "$(awm --version)"
 npm run test:compact-only
-npm run test:compact-cli   # con AWM_INSTALLED_CLI_VERSION=V y el binario antiguo, como en validate.yml
+export AWM_INSTALLED_CLI_VERSION="$(awm --version)"
+export AWM_R16_INSTALLED_ACCEPTANCE=1 AWM_QE_ACCEPTANCE=1
+export AWM_QE_CLI_BIN="$(command -v awm)"
+npm run test:compact-cli
 ```
-
-Además, en un repositorio temporal con una copia de este registry: `awm cycle open --flow development-process`
-debe devolver `protocol: "quality-evidence/v1"` y `flow.state: "selected"`.
-
-## Pendiente del dueño, fuera de este PR
-
-- `awm cycle policy propose --file <path>` y, solo con aprobación del contenido exacto,
-  `awm cycle policy accept --file <path> --approve <digest>` (crea `docs/awm/workflow.json`). Los `SKILL.md` se declaran ahí como técnicos.
-- Sensores de este repo: siguen en opt-out; no es un pass.

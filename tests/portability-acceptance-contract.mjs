@@ -4,9 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const RUN = 'npm run test:compact-cli';
-const INSTALLS = ['- name: Install the certified CLI under test', '- name: Prepare the old CLI negative control',
-  '- name: Build the prerelease CLI from pinned source (not a certified pair)'];
-const SOURCE_PIN = 'AWM_QE_SOURCE_COMMIT: a6ac322a715aad88f2b5894d58458fb13511843c';
+const INSTALLS = ['- name: Install the certified CLI under test', '- name: Prepare the old CLI negative control'];
+const PUBLISHED_BIN = 'export AWM_QE_CLI_BIN="$(command -v awm)"';
 
 const live = text => text.split('\n').filter(line => !/^\s*#/.test(line)).join('\n');
 function job(workflow, name) {
@@ -31,7 +30,7 @@ export function assertPortabilityAcceptance(workflow) {
     assert.doesNotMatch(steps[index], /^ {8}(?:if|continue-on-error):/m, `${install} cannot be disabled`);
   }
   assert.doesNotMatch(runs[0], /^ {8}(?:if|continue-on-error):|^(?:- )(?:if|continue-on-error):/m, 'the acceptance cannot be disabled or allowed to fail');
-  assert.ok(steps.some(step => step.includes(SOURCE_PIN) && step.includes('npm run native:build')), 'the unpublished CLI is built from the pinned source commit');
+  assert.ok(runs[0].includes(PUBLISHED_BIN), 'quality acceptance must use the installed npm binary');
   assert.doesNotMatch(steps.join(''), /node tests\/r1[56]-[a-z-]+-cli-acceptance\.mjs/, 'R15 and R16 do not run twice in the job');
   const script = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts['test:compact-cli'];
   for (const file of ['r15-compact-slices-cli-acceptance.mjs', 'r16-compact-only-cli-acceptance.mjs', 'quality-cycle-installed-acceptance.mjs']) assert.ok(script.includes(`tests/${file}`), file);
@@ -46,6 +45,7 @@ export function assertPortabilityNegatives(workflow) {
   const without = workflow.slice(0, start) + workflow.slice(end);
   const install = without.indexOf('      - name: Install the certified CLI under test\n');
   const variants = {
+    'missing installed quality CLI': workflow.replace(PUBLISHED_BIN, ''),
     'command only in the advisory smoke job': `${without}          ${RUN}\n`,
     'moved before the CLI install': without.slice(0, install) + step + without.slice(install),
     'allowed to fail': workflow.replace(name, `${name}        continue-on-error: true\n`),
