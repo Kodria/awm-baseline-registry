@@ -458,3 +458,11 @@ test('R87-2: CI validates the real quality plan from the registry root', () => {
   assert.throws(() => check(job.replace(`- run: ${command}`, `# - run: ${command}`)), /installed CLI/);
   assert.throws(() => check(job.replace(`- run: ${command}`, `- run: ${command}\n        continue-on-error: true`)), /skipped or ignored/);
 });
+
+test('optional capture still needs a verdict and never redispatches for missing telemetry', () => {
+  const contract = readCycle();
+  assert.match(contract, /cycle verdict --declare/);
+  assert.match(contract, /declared.*never.*accredited/i);
+  assert.match(contract, /taskName.*task_name/);
+  assert.match(contract, /missing verdict.*blocks/i);
+});

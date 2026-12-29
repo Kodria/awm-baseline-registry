@@ -122,7 +122,7 @@ const RECORD_LEAD = "**Before step 1, read the plan's `**Change Record:**` heade
 const NARRATIVE_SOURCES = 'drawing from the plan (goal and `**Criterios de aceptación:**`), the `post-implementation-qa` results and the diff';
 const RECORD_STEPS = [
   ['commit', /^1\. \*\*Commit\.\*\*/m],
-  ['sensors', /^2\. \*\*Run the sensors:\*\* `awm sensors run`/m],
+  ['sensors', /^2\. \*\*Read the QA evidence:\*\*/m],
   ['skeleton', /^3\. \*\*Create the skeleton:\*\* `awm change new <slug>`/m],
   ['narrative', /^4\. \*\*Write the narrative\.\*\*/m],
   ['record commit', /^5\. \*\*Commit the record\*\*/m],
@@ -182,8 +182,8 @@ function assertRecordSequence(text) {
   assert.ok(item4.includes('Replace every `<!-- awm:pending -->` marker'), 'the narrative must replace every pending marker');
   assert.ok(step.includes("Read the JSON's `mode` before its `overall`"), 'step 2 must read the sensors mode first');
   assert.ok(step.includes('State the limitation once, in the final report and in the PR/MR body'), 'the sensors limitation must reach the final report and the PR/MR body');
-  assert.ok(step.includes('commit them as in step 1 and run this step again'), 'uncommitted changes must be committed before re-running the sensors');
-  assert.ok(step.includes('for any other reason, stop and report it'), 'a missing receipt for any other reason must stop');
+  assert.ok(step.includes('stop and report the missing receipt'), 'missing receipts must be stopped without re-running sensors');
+  assert.ok(step.includes('If the required receipt is missing after later commits, stop and report the limitation.'), 'a missing legacy receipt must stop');
   assert.ok(step.includes('it recomputes only the derived fields and keeps the narrative'), '--refresh must keep the narrative');
   assert.ok(step.includes('(the CLI rejects `--plan` and `--issue` together with `--refresh`)'), 'the skill must say why --refresh takes no plan or issue');
   assert.ok(step.includes('**Commit the record** on its own: `git add docs/changes/<file>`'), 'the record commit must stage only the record');
@@ -195,12 +195,11 @@ function assertRecordSequence(text) {
   assert.ok(step.includes('Read `git status` and commit'), 'step 1 must inspect the working tree first');
   assert.ok(step.includes('cut it to 64 characters (trimming a trailing `-` again)'), 'the derived slug must be cut to the 64-character limit');
   assert.ok(step.includes('(local, never committed)'), 'the sensor receipt must stay out of the commits');
-  assert.ok(step.includes('Run it only when `.awm/sensors/runs/$(git rev-parse HEAD).json` does not exist:'), 'the one launch after QA happens only without a receipt of HEAD');
-  assert.ok(step.includes('This is the one launch allowed after QA'), 'no other launch after QA');
+  assert.ok(step.includes('Never run tests or sensors during finishing, even for a missing receipt.'), 'no launch after QA');
+  assert.doesNotMatch(step, /awm sensors run|one launch allowed after QA/i, 'no sensor invocation after QA');
   assert.ok(step.includes('if they keep the tree dirty, stop and report them instead'), 'step 1 must stop on a tree kept dirty by unrelated files');
   assert.ok(step.includes('The working tree must be clean: a dirty tree gets no sensor receipt.'), 'step 1 must leave a clean tree');
   assert.ok(step.includes('`"mode": "opt-out"` or `"mode": "native-gate"`'), 'the opt-out sensors mode must be named');
-  assert.ok(step.includes('if the reason is uncommitted changes of this change'), "the receipt retry must commit only this change's work");
   assert.ok(step.includes("(the plan's repo-relative path, only when the plan file lives inside this repository)"), '--plan must be a repo-relative path inside the repository');
   assert.ok(step.includes("never refresh, rename or delete another change's record on your own"), "Step 4.1 must never touch another change's record");
   assert.ok(step.includes(', and never merge or push past a failing strict validation, in either mode'), 'a failing strict validation must block integration in both modes');
@@ -264,7 +263,7 @@ function assertUnattendedKeepsRecordGate(text) {
   assert.match(unattended, /`awm change validate --strict`[^.]*pausa legítima/, 'a failing record step must be a legitimate pause in unattended mode');
   assert.ok(unattended.includes('salvo `record-exists`'), 'unattended mode must exempt record-exists from the pause');
   assert.ok(unattended.includes('nunca lo elijas por criterio propio'), 'unattended mode must forbid choosing the trivial opt-out on its own');
-  assert.ok(unattended.includes('si `awm sensors run` no da `pass`'), 'unattended mode must pause on a non-pass sensors run');
+  assert.ok(unattended.includes('si el resultado de QA registrado no es `pass`'), 'unattended mode must pause on a non-pass sensors run');
   assert.ok(unattended.includes('un intento por diagnóstico que el paso 6 mapea'), 'unattended mode must bound the step 6 fix loop');
   assert.ok(unattended.includes('detente y reporta el diagnóstico sin pushear ni crear el PR/MR'), 'an unattended record failure must stop before push and PR/MR');
   assert.ok(unattended.includes('un código no mapeado, o el mismo diagnóstico repetido tras su corrección, no se reintenta'), 'unattended mode must not retry unmapped or repeated diagnostics');
@@ -300,7 +299,7 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   assertRecordSequence(text);
   const fails = (from, to, expected) => assert.throws(() => assertRecordSequence(mutated(text, from, to)), expected);
   fails('1. **Commit.**', '1. **Save.**', /include the commit step/);
-  fails('2. **Run the sensors:**', '2. **Sensors:**', /include the sensors step/);
+  fails('2. **Read the QA evidence:**', '2. **Sensors:**', /include the sensors step/);
   fails('3. **Create the skeleton:**', '3. **Skeleton:**', /include the skeleton step/);
   fails('4. **Write the narrative.**', '4. **Narrative.**', /include the narrative step/);
   fails('5. **Commit the record**', '5. **Save the record**', /include the record commit step/);
@@ -347,8 +346,8 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails('Replace every `<!-- awm:pending -->` marker', 'Fill in the record', /replace every pending marker/);
   fails(" Read the JSON's `mode` before its `overall`:", ':', /read the sensors mode first/);
   fails('State the limitation once, in the final report and in the PR/MR body', 'State the limitation in the final report', /reach the final report and the PR\/MR body/);
-  fails('commit them as in step 1 and run this step again', 'ignore them and continue', /committed before re-running the sensors/);
-  fails('for any other reason, stop and report it', 'for any other reason, continue', /missing receipt for any other reason/);
+  fails('stop and report the missing receipt', 'ignore them and continue', /stopped without re-running sensors/);
+  fails('If the required receipt is missing after later commits, stop and report the limitation.', 'for any other reason, continue', /missing legacy receipt/);
   fails('it recomputes only the derived fields and keeps the narrative', 'it regenerates the record', /must keep the narrative/);
   fails(' (the CLI rejects `--plan` and `--issue` together with `--refresh`)', '', /why --refresh takes no plan or issue/);
   fails('`git add docs/changes/<file>`, then', '`git add -A`, then', /stage only the record/);
@@ -364,7 +363,6 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails('if they keep the tree dirty, stop and report them instead', 'if they keep the tree dirty, ignore them', /tree kept dirty by unrelated files/);
   fails('The working tree must be clean: a dirty tree gets no sensor receipt.', '', /leave a clean tree/);
   fails('`"mode": "opt-out"` or `"mode": "native-gate"`', '`"mode": "native-gate"`', /opt-out sensors mode must be named/);
-  fails('if the reason is uncommitted changes of this change', 'if the reason is uncommitted changes', /commit only this change's work/);
   fails("(the plan's repo-relative path, only when the plan file lives inside this repository)", '(any path)', /repo-relative path inside the repository/);
   fails("never refresh, rename or delete another change's record on your own", 'delete it if needed', /never touch another change's record/);
   fails(', and never merge or push past a failing strict validation, in either mode', '', /block integration in both modes/);
@@ -372,7 +370,7 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails('`record-uncommitted` → step 5', '`record-uncommitted` → step 4', /record-uncommitted must resume at step 5/);
   fails('`code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 2, then `--refresh` in step 3', '`code-changed-after-verification`, `derived-mismatch`, `receipt-missing` or `verification-mismatch` → step 4', /verification-drift diagnostics/);
   fails('`verification-not-passing` → the fix is a technical change: return to execution and QA, then step 2 and `--refresh` in step 3', '`verification-not-passing` → step 6', /returns to QA before re-running step 2/);
-  fails('Run it only when `.awm/sensors/runs/$(git rev-parse HEAD).json` does not exist:', 'Always run it:', /only without a receipt of HEAD/);
+  fails('Never run tests or sensors during finishing, even for a missing receipt.', 'Always run it:', /no launch after QA/);
   fails('**Trivial changes (opt-out):**', '**Trivial changes:**', /describe the trivial opt-out/);
   fails('or, in interactive mode, when the human decides so', 'or when the agent decides so', /only a human in interactive mode/);
   fails("Make the opt-out commit the branch's last commit", 'Add the opt-out commit', /opt-out commit must close the branch/);
@@ -410,7 +408,7 @@ test('R7.2: Options 1 and 2 run the record before integrating, in both modes, an
   unattended('pausa legítima como los tests rojos', 'advertencia', /legitimate pause/);
   unattended('salvo `record-exists`', 'sin excepción', /exempt record-exists from the pause/);
   unattended('nunca lo elijas por criterio propio', 'elígelo libremente', /forbid choosing the trivial opt-out/);
-  unattended('si `awm sensors run` no da `pass`', 'si `awm sensors run` falla', /pause on a non-pass sensors run/);
+  unattended('si el resultado de QA registrado no es `pass`', 'si `awm sensors run` falla', /pause on a non-pass sensors run/);
   unattended('un intento por diagnóstico que el paso 6 mapea', 'reintentos libres', /bound the step 6 fix loop/);
   unattended('detente y reporta el diagnóstico sin pushear ni crear el PR/MR', 'reporta el diagnóstico y continúa con el push', /stop before push and PR\/MR/);
   unattended('; un código no mapeado, o el mismo diagnóstico repetido tras su corrección, no se reintenta', '', /not retry unmapped or repeated diagnostics/);

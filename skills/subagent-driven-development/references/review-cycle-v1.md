@@ -141,6 +141,7 @@ lens: drop `--lens LENS`. Every other QA panel name has its `ROLE` and `LENS` in
 `ROUND` is 1 for the first review of an obligation (phase, role, lens and scope) and one more for each new review of that same obligation.
 Only a later review of the same obligation replaces its verdict, so two reviewers dispatched in parallel never share all four, and each is a different identity.
 The printed header `AWM-DISPATCH/1 <dispatchId>` is the first line of the delegated prompt, the implementer's included.
+When Codex returns `taskName`, pass that exact value as `task_name` as well. Never substitute it for the child ID.
 
 Every reviewer, also through Handback and also with no findings, ends with exactly one line. The
 implementer never emits it.
@@ -161,9 +162,17 @@ Separate that line in memory before reading the compact or QA JSON format. A bod
 writes `.awm/evidence/cycles/<runId>/verdicts/<dispatchId>.json`, from the return the host captured for
 that child (Claude Code subagent hooks, `awm hooks cursor-subagent-stop`, or
 `awm cycle verdict --parent-thread` on Codex). Read it with `awm cycle verdict --run <id> --dispatch <id>`.
-A delayed transcript is not a reason to redispatch. With no verifiable identity or return, tell the owner
-that limit: presence or a declaration without a verdict satisfies no required review, and
-`not_certified` does not close it.
+A delayed transcript is not a reason to redispatch. Wait for the original return. A missing verdict always blocks: presence or a declaration without a verdict satisfies no required review.
+When the CLI supports `cycle verdict --declare`, a completed native task with no capture channel
+(`capture: missing` or `native-capture-unavailable`) can use the original result once:
+`awm cycle verdict --declare <actual-child-id> --run <id> --dispatch <dispatchId>` (add `--session <id>` for Cursor).
+Use the same host session. Supply the original review including its terminal line via stdin, without saving it.
+For an implementation only, supply the completed child ID and no verdict. Never invent a child ID or an outcome.
+A declared result is never natively accredited. Report its limitation and keep the same independent reviewers,
+order and candidate. Only a current accepted clean verdict clears a review. Rejection, pending capture,
+stale results or a conflict still block. Never use declaration to replace a failed review, journal or managed dispatch.
+On a CLI without this option keep the previous native requirement and report the limitation once.
+Do not launch another model, request credentials or retry the review to obtain a stronger attestation.
 
 ## Failure classification
 

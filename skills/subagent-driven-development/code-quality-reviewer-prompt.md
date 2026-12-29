@@ -17,7 +17,7 @@ Exception: when both selectors would launch a full suite, do not run either comm
 A committed `opt-out` or `native-gate` declaration is not a stop: quote its mode and reason and never call it a pass (verification-before-completion, Declared limited close).
 Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
  For QA closure surfaces, require a
-no-flag full `awm sensors run` instead; after QA nothing runs except the single receipt run finishing may need. Deterministic sensors/tests outrank judgment.
+no-flag full `awm sensors run` instead; after QA nothing runs. Deterministic sensors/tests outrank judgment.
 
 **Code reviewer returns (Report Contract):**
 

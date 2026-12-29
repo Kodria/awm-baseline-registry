@@ -296,10 +296,11 @@ const referenceContract = {
     "   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
     "   does not stop the phase; a rejection does.",
     "4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.",
-    "5. Certified run only, with no trivial opt-out: create the record even when the plan declares",
+    "5. For passing sensors (level `certified` or `declared`), with no trivial opt-out: create the record even when the plan declares",
     "   `**Change Record:** ninguno`, and report that. `awm change new <slug>` uses the sealed commit's receipt (run no sensor);",
     "   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and",
     "   `awm change validate --strict`. A `not_certified` run gets no record: say so.",
+    "   Keep the declared-review notice in risks and the PR when present. A sensor pass alone never proves reviewer identity.",
     "6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.",
     "A technical change after the seal is rejected as `technical-change`. Only when the owner wants it in this",
     "delivery, `awm cycle reopen --run <id>` returns the same run to execution and QA.",
@@ -530,17 +531,17 @@ test('DOC-02/RET-05: docs, retro and finishing order no sensor or test run', () 
 });
 
 const closingClauses = [
-  ['finishing-a-development-branch', 'A certified quality run has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report.'],
+  ['finishing-a-development-branch', 'A quality run with passing sensors (including declared reviews) has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report.'],
   ['finishing-a-development-branch', 'step 2 and **Trivial changes (opt-out)** do not.'],
   ['finishing-a-development-branch', 'A `code-changed-after-verification` that names anything besides documentation, phase marks or records is a technical change: return to execution and QA; only a HEAD moved by those goes to step 2.'],
   ['finishing-a-development-branch', 'git merge-base --is-ancestor <base-branch> <verified-commit>\n# Non-zero: do not merge.'],
   ['finishing-a-development-branch', '# Non-zero: do not merge. Switch back and bring the base into the feature branch, then return to QA:\n#   git checkout <feature-branch> && git merge <base-branch>\n# (Or use Option 2 only if the repository\'s CI verifies pull requests.)'],
   ['finishing-a-development-branch', '# Only right after the merge above was actually made, undo it with: git reset --keep ORIG_HEAD'],
-  ['finishing-a-development-branch', 'Finishing follows QA and runs no test and no sensor, with one exception, the receipt run of Step 4.1 (its step 2)'],
-  ['finishing-a-development-branch', 'A change with no plan or QA behind it has no QA run: reuse the run `verification-before-completion` requires on the delivered commit, and if it is missing run it there before continuing.'],
-  ['setup-sensors', 'full no-flag run for QA; after QA nothing runs except the single receipt run finishing may need'],
-  ['subagent-driven-development', 'a no-flag full run is the QA gate (RF-5.3–5.5), not the per-slice gate; after QA nothing runs except the single receipt run finishing may need.'],
-  ['verification-before-completion', 'A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.'],
+  ['finishing-a-development-branch', 'Finishing follows QA and runs no test and no sensor'],
+  ['finishing-a-development-branch', 'A change with no plan or QA behind it has no QA run: reuse the run `verification-before-completion` requires on the delivered commit, and if it is missing stop and return to verification before finishing.'],
+  ['setup-sensors', 'full no-flag run for QA; after QA nothing runs'],
+  ['subagent-driven-development', 'a no-flag full run is the QA gate (RF-5.3–5.5), not the per-slice gate; after QA nothing runs.'],
+  ['verification-before-completion', 'A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` never triggers a retry after QA.'],
   ['verification-before-completion', '`quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag'],
 ];
 test('DOC-02: closing after QA has no dead end and orders no blind merge', () => {
@@ -555,7 +556,7 @@ test('DOC-02: closing after QA has no dead end and orders no blind merge', () =>
   assert.ok(finish.indexOf('git merge --no-ff') < finish.indexOf('git reset --keep ORIG_HEAD'), 'the undo follows the merge it undoes');
   assert.equal(finish.split('git reset --keep').length, 2, 'one undo order, after the merge');
   const reviewer = read('skills/subagent-driven-development/code-quality-reviewer-prompt.md').replace(/\s+/g, ' ');
-  const closure = 'For QA closure surfaces, require a no-flag full `awm sensors run` instead; after QA nothing runs except the single receipt run finishing may need.';
+  const closure = 'For QA closure surfaces, require a no-flag full `awm sensors run` instead; after QA nothing runs.';
   const check = text => assert.ok(text.includes(closure), 'reviewer prompt: closure surfaces');
   check(reviewer);
   assert.throws(() => check(reviewer.replace(closure, '')), /closure surfaces/);
