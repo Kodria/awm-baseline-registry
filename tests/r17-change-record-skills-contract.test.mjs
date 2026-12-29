@@ -180,6 +180,7 @@ function assertRecordSequence(text) {
   assert.ok(item4.includes('Never edit the derived fields by hand'), 'the narrative must forbid editing derived fields');
   assert.ok(item4.includes('`## Qué se probó` (only checks that actually ran, with their result)'), 'Qué se probó must be limited to executed checks');
   assert.ok(item4.includes('Replace every `<!-- awm:pending -->` marker'), 'the narrative must replace every pending marker');
+  assert.match(step, /First check the committed `\.awm\/sensors\.json` declaration and its nonempty `reason`[^\n]+without a gate result[^\n]+Otherwise use the recorded full gate result/, 'limited path before gate evidence');
   assert.ok(step.includes("Read the JSON's `mode` before its `overall`"), 'step 2 must read the sensors mode first');
   assert.ok(step.includes('State the limitation once, in the final report and in the PR/MR body'), 'the sensors limitation must reach the final report and the PR/MR body');
   assert.ok(step.includes('stop and report the missing receipt'), 'missing receipts must be stopped without re-running sensors');
@@ -344,6 +345,7 @@ test('R7.2: Step 4.1 runs the six record steps in order and stops on a failing s
   fails('Never edit the derived fields by hand', 'Edit the derived fields freely', /forbid editing derived fields/);
   fails(' (only checks that actually ran, with their result)', '', /limited to executed checks/);
   fails('Replace every `<!-- awm:pending -->` marker', 'Fill in the record', /replace every pending marker/);
+  fails('without a gate result', 'after the gate result', /limited path before gate evidence/);
   fails(" Read the JSON's `mode` before its `overall`:", ':', /read the sensors mode first/);
   fails('State the limitation once, in the final report and in the PR/MR body', 'State the limitation in the final report', /reach the final report and the PR\/MR body/);
   fails('stop and report the missing receipt', 'ignore them and continue', /stopped without re-running sensors/);

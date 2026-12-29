@@ -530,6 +530,19 @@ test('DOC-02/RET-05: docs, retro and finishing order no sensor or test run', () 
   assert.doesNotMatch(proof, /docs Step 5, finishing \/ Change Record, and any claim/);
 });
 
+test('reject a restored receipt exception in each post-QA instruction', () => {
+  for (const [name, before, after, exception] of [
+    ['finishing-a-development-branch', 'Finishing follows QA and runs no test and no sensor', ': reuse the last full run of QA', ', with one exception, the receipt run of Step 4.1 (its step 2)'],
+    ['setup-sensors', 'full no-flag run for QA; after QA nothing runs', ') and read `overall`.', ' except the single receipt run finishing may need'],
+    ['verification-before-completion', 'sensor claims and launch neither', ', including at Change Record time.', '; the one exception is the receipt run of `finishing-a-development-branch`'],
+  ]) {
+    const text = read(`skills/${name}/SKILL.md`);
+    const check = body => assert.ok(body.includes(before + after), 'post-QA launch exception');
+    check(text);
+    assert.throws(() => check(text.replace(before, before + exception)), /post-QA launch exception/);
+  }
+});
+
 const closingClauses = [
   ['finishing-a-development-branch', 'A quality run with passing sensors (including declared reviews) has no trivial opt-out, because `Change-Record: none` would have to be on every non-merge commit: create the record even when the plan declares `**Change Record:** ninguno` (slug from the branch name) and say so in the final report.'],
   ['finishing-a-development-branch', 'step 2 and **Trivial changes (opt-out)** do not.'],
