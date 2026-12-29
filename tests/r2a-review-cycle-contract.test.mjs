@@ -458,3 +458,22 @@ test('R87-2: CI validates the real quality plan from the registry root', () => {
   assert.throws(() => check(job.replace(`- run: ${command}`, `# - run: ${command}`)), /installed CLI/);
   assert.throws(() => check(job.replace(`- run: ${command}`, `- run: ${command}\n        continue-on-error: true`)), /skipped or ignored/);
 });
+
+test('optional capture still needs a verdict and never redispatches for missing telemetry', () => {
+  const contract = readCycle().split('## Native verdict contract')[1].split('## Failure classification')[0].replace(/\s+/g, ' ');
+  const requirements = [
+    'a completed native task with no capture channel (`capture: missing` or `native-capture-unavailable`) can use the original result once',
+    '`awm cycle verdict --declare <actual-child-id> --run <id> --dispatch <dispatchId>`',
+    'Use the same host session. Supply the original review including its terminal line via stdin',
+    'Rejection, pending capture, stale results or a conflict still block.',
+    'Do not launch another model, request credentials or retry the review',
+  ];
+  const check = text => {
+    for (const clause of requirements) assert.ok(text.includes(clause), 'missing declaration rule: ' + clause);
+    assert.match(text, /declared.*never.*accredited/i);
+    assert.match(text, /taskName.*task_name/);
+    assert.match(text, /missing verdict.*blocks/i);
+  };
+  check(contract);
+  for (const clause of requirements) assert.throws(() => check(contract.replace(clause, '')), /missing declaration rule/);
+});

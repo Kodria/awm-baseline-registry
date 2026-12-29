@@ -1,6 +1,6 @@
 ---
 name: verification-before-completion
-version: "1.9.2"
+version: "1.9.3"
 license: Apache-2.0
 description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always
 ---
@@ -47,8 +47,7 @@ Skip any step = lying, not verifying
 ## After QA closed
 
 Docs, retro and finishing reuse QA's last full run: cite it (commit and verdict) as the evidence for test and
-sensor claims and launch neither; the one exception is the receipt run of `finishing-a-development-branch`
-Step 4.1. Fresh evidence there is reading what you changed. A technical change voids that run: return to
+sensor claims and launch neither, including at Change Record time. Fresh evidence there is reading what you changed. A technical change voids that run: return to
 execution and QA.
 
 ## Common Failures
@@ -200,7 +199,7 @@ A current CLI exits 1 on `not_certified`; older ones exited 0, so `exit 0` does 
 ### Non-pass is a stop, not an advisory
 
 `fail`, `not_certified`, and `skipped` are all non-pass verdicts. Exception: under `--fast`, `overall: skipped` with an empty `sensors` list, no `invalidEntries` and no `reason` starting with `quality-cycle-` is expected (no sensor is `fast`): it is not a non-pass, and the declared and affected tests are the gate.
-A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` is resolved by the no-flag `awm sensors run`.
+A `--fast` skip with `quality-cycle-closed` or `quality-cycle-legacy-complete` never triggers a retry after QA.
 `quality-cycle-sealing` and `quality-cycle-sealed` launch nothing with any flag: the sealed results stand, and a
 technical change returns to execution and QA. For `quality-cycle-recovery`, follow the printed `remedy`.
 Continue only when `overall: pass`. For any non-pass, invoke `systematic-debugging`; do not mark the task or

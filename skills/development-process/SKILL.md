@@ -1,6 +1,6 @@
 ---
 name: development-process
-version: "2.5.1"
+version: "2.5.2"
 license: Apache-2.0
 description: Use when starting, resuming, or routing a development task
 ---
