@@ -12,7 +12,7 @@
     {"id":"SRC-EXEC","path":"skills/executing-plans/SKILL.md","locator":"## The Process","fact":"Inline execution contract."},
     {"id":"SRC-REVIEW","path":"skills/requesting-code-review/SKILL.md","locator":"## Integration with Workflows","fact":"Review contract."},
     {"id":"SRC-QA","path":"skills/post-implementation-qa/SKILL.md","locator":"## Two Tracks","fact":"Final QA contract."},
-    {"id":"SRC-R8","path":"tests/r8-sensor-gate-contract.test.mjs","locator":"interactive planning must retain static","fact":"Sensor regression assertions."},
+    {"id":"SRC-R8","path":"tests/r8-sensor-gate-contract.test.mjs","locator":"writing-plans uses one static strict preflight","fact":"Sensor regression assertions."},
     {"id":"SRC-R13","path":"tests/r13-role-evidence-capsule-contract.test.mjs","locator":"const CAPSULE_MARKER","fact":"Capsule isolation assertions."},
     {"id":"SRC-VALIDATE-WF","path":".github/workflows/validate.yml","locator":"node tests/r14-context-kernel-contract.test.mjs","fact":"Validation workflow ordering."},
     {"id":"SRC-TAG-WF","path":".github/workflows/auto-tag.yml","locator":"Verify registry before tagging","fact":"Release-producing gate."},
