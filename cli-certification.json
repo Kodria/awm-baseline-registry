@@ -1,8 +1,8 @@
 {
   "schema": "cli-certification/v1",
   "certifiedCli": {
-    "version": "9.25.0",
-    "sourceSha": "78bd9a4c00e3f3f151a345fabf744797111af143",
+    "version": "9.27.0",
+    "sourceSha": "901a44826d9a28045f2b000f2fdc8d6b5f5f73f6",
     "protocolDigest": "aecfd11414878b19b3456775a576ac2423f04e67a9b2aab0c4075c7c12fbe07a"
   },
   "negativeControls": {

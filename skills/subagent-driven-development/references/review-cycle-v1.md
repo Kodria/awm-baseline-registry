@@ -11,6 +11,10 @@ and current verification obligations before any dispatch. It freezes that
 candidate while collecting an initial review round. Missing required evidence
 must block; it does not authorize an exploratory review.
 
+Preserve both independent slice reviews and global QA regardless of cost. Reuse evidence
+only under the rules below. Apply the bounded reporting rules even when the task has no
+performance criterion.
+
 ## Mechanical evidence
 
 For **arbitrary commands**, consume a MechanicalRunEvidence receipt without

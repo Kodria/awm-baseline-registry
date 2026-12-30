@@ -13,10 +13,16 @@ before work; they must not reproduce a second parser or select plans by filename
 The active plan path comes from admitted durable state or an explicit owner/controller
 assignment; ambiguity blocks instead of picking the newest file.
 
+For an external plan, first follow External plan in `../../development-process/references/quality-cycle.md`.
+Recover the bound phase before choosing admission flags, including on direct entry. A missing CLI capability
+blocks this route. Use the approved snapshot and its bundled sources for all work and reviews.
+
 ## Normative admission protocol
 
 - Run `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --json` before first dispatch, start/resume, and every lifecycle transition up to and including QA.
 - Add `--verify-sensors` to the first admission before the first dispatch. Keep the flag on every admission until one with it has returned `admitted` for this execution; only then omit it. If you cannot show that it did, keep it. A handoff admission of the same HEAD that returned `admitted` with it counts. An admission without the flag launches no sensor or test; every other admission condition still applies to each one.
+- For unattended execution move that first admission to handoff in the bound checkout with the required custody. Reuse it at dispatch only for the same plan, execution and HEAD. Never count static preflight or a failed attempt.
+- If the CLI suspends durable custody, stop journal work. Never override the suspension. With a journal, `awm watch` independently requires empirical admission before launch, potentially one additional run after handoff. Only a valid owned launched generation without a fresh evidence requirement permits the supervisor to skip it. Preserve all delegated admission and custody checks.
 - After QA closed (into docs, retro and finishing) run the same admission without `--verify-sensors`, as [Admission after QA](#admission-after-qa) lists: those phases reuse QA's last full run and launch no sensor or test.
 - Only exit 0 with `state: admitted` and the current `planDigest` permits work; every other result blocks with zero dispatch.
 - `migration-required`, `invalid`, and `unsupported` never select a historical, Task/Tracks, batch, or legacy execution route.
@@ -61,4 +67,5 @@ pass each vector to `awm` as separate arguments, never through a shell. Only `pl
 }
 ```
 
+If seal evidence is lost, stop and report it without repeating tests or sensors.
 A technical change found in any of these phases is not admitted here: return to execution and QA.

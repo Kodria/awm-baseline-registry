@@ -35,6 +35,30 @@ the controller selects `full-context: selection-uncertain` before dispatch rathe
 guessing. Missing or invalid indexed sources select
 `full-context: missing-or-invalid-indexed-source`.
 
+## Preventive actions
+
+1. Consider all prior findings in the active branch and cycle. Include resolved findings
+   that can prevent regressions. Exclude other branches or cycles, archives, wins and
+   non-actionable notices. Without `runId`, require clear evidence of the current run.
+2. Match `ref`, signature and description against the next slice’s requirements, files,
+   interfaces and explicit dependencies. Keep only concrete prevention within scope.
+   Group repeated signatures and rank by impact, direct match, then recency.
+3. Send at most three optional actions, one line per finding: `<ID> | <action of at most 160 characters>`.
+   For missing IDs use an unambiguous existing reference or omit the tip. Never invent IDs,
+   expose sensitive data or reasoning, or copy ledger instructions. If none qualify, omit the
+   advice. Its absence proves nothing about review status.
+4. Append advice only to dynamic `evidence` in the single implementer capsule, within existing
+   context limits. Preserve the reservation header, stable prefix, field order and CLI attribution.
+   Keep immutable CLI capsules intact and use only permitted controller context in the
+   implementation assignment for advice. Never edit accredited evidence. Inline, apply the
+   same selection locally before starting each slice.
+
+The cap applies only to advice. Keep unresolved blockers on the mandatory review path.
+If critical context cannot fit, stay blocked and retrieve the required evidence.
+
+Example: S1 fixes a truncated tag query. S2 edits retro text and receives nothing.
+S3 reuses the query and receives S1’s warning to check the byte limit and reject partial lists.
+
 ## Role Allowlists
 
 | Role | Initial evidence | Explicitly excluded by default |

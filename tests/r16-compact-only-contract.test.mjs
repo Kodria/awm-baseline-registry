@@ -227,7 +227,7 @@ const referenceContract = {
   '## Availability': [
     "This file applies only when `awm help cycle` exits 0.",
     "Neither `awm cycle --help`, which exits 0 on any CLI, nor the word \"cycle\" in `awm --help` proves it.",
-    "Otherwise stay in historical mode: run no `awm cycle` verb and change nothing in the flow.",
+    "Otherwise stop external work. For other work stay in historical mode: run no `awm cycle` verb and change nothing in the flow.",
   ],
   '## Entry check': [
     "At a direct or orchestrated entry run `awm preflight --require-current` once per session; it runs no sensor.",
@@ -262,6 +262,24 @@ const referenceContract = {
     "The starting checkout keeps no second copy of the run.",
     "`bind` creates an untracked `docs/awm/audit/<runId>.jsonl` in `<root>`: it is the run record, so do not delete or ignore it.",
   ],
+  '## External plan': [
+    "External work requires a negotiated quality run and successful structured replies to the real commands below.",
+    "Stop before dispatch on missing support, failure or incomplete data, even if `--help` exits zero. Never substitute planless work.",
+    "Before approval, run `awm cycle import-plan --preview < package.json` with UTF-8 JSON containing `plan` (text) and",
+    "`documents` (one `{path,text}` per accompanying declared source, even when absent from the project).",
+    "Check `bundleDigest` and every document path and digest with the owner. Other sources and commands resolve in the project.",
+    "After bind, run `awm cycle import-plan --run RUN_ID --ref ALIAS --digest SHA256 < package.json` in the bound checkout",
+    "with that approved bundle digest. Verify the run, alias, digest and document fingerprints. Use the returned `planPath` as",
+    "`PLAN_PATH` from validation through seal and closure. Keep it, `runId` and `bundleDigest` in the handoff.",
+    "Never edit the source or snapshot. Changed sources require fresh approval and admission.",
+    "After compaction recover the runId from the handoff or explicit cycle binding. Ask for the correct reference if ambiguous or missing.",
+    "At each resumption and transition run `awm cycle resume --run RUN_ID --status-only` in the bound checkout.",
+    "Match `runId`, `planKind=external`, `planPath` and `bundleDigest` against the approved binding. Stop on any inconsistency.",
+    "This read does not replace normal custody resume or phase admission. Neither hook scans nor evidence capture determine progress.",
+    "Follow `next`: reconcile pending obligations for `execution`, enter QA for `qa`, or resume the indicated step below for",
+    "`docs`, `retro` or `close` without replaying QA. For `done`, recognize the existing close. Unknown or lost state blocks.",
+    "A closed run can still have pending delivery work. Resume steps 4–6 below from the first unfinished action, checking the audit commit and applicable record before the final delivery check. Do not repeat QA.",
+  ],
   '## Record route facts': [
     "Record each route decision before acting on it, with the fact names of the skill's `AWM:FLOW` block:",
     "```",
@@ -287,19 +305,23 @@ const referenceContract = {
   ],
   '## After the seal': [
     "For a sealed run with a plan. Docs, retro and finishing launch no sensor and no test. In order:",
-    "1. Commit the plan mark the seal wrote.",
+    "1. For a local plan commit the mark the seal wrote. External plans receive no marks or checkbox edits.",
     "2. Write a guide or a learning only with `awm cycle apply --run <id> --phase <docs|retro> --file <patch.json>`",
     "   (`{\"path\",\"priorDigest\",\"content\"}`; `priorDigest` is null for a new file), and only to a destination the",
     "   approved policy grants that phase. Report anything else as a pending proposal: do not write or commit it.",
     "   Delivery is checked commit by commit, so reverting such a commit does not clear it.",
     "3. `awm cycle finish --run <id> --phase docs`, then `--phase retro`; commit what each changed. The CLI writes the",
-    "   phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
+    "   local phase mark and archives the branch ledger: add neither by hand. A warning, such as an empty audit record,",
     "   does not stop the phase; a rejection does.",
+    "   Before finishing retro require terminal journal capture or an evidenced no-journal skip. Verify the archived ledger is empty.",
     "4. Finishing: `awm cycle finish --run <id> --phase close`, then `git add -f -- docs/awm/audit/<id>.jsonl` and commit.",
     "5. For passing sensors (level `certified` or `declared`), with no trivial opt-out: create the record even when the plan declares",
     "   `**Change Record:** ninguno`, and report that. `awm change new <slug>` uses the sealed commit's receipt (run no sensor);",
     "   `awm cycle apply --run <id> --phase record --file <patch.json>` for the narrative, commit the record alone and",
     "   `awm change validate --strict`. A `not_certified` run gets no record: say so.",
+    "   Pass `--plan` only for a regular local plan versioned in HEAD. Omit it for external plans even under the root.",
+    "   Keep applicable `--issue` and trace external work via `plan.bound`. Refresh with neither flag and never add a private link.",
+    "   In a clean clone ordinary validation must pass. Without the receipt strict validation fails only with `receipt-missing`.",
     "   Keep the declared-review notice in risks and the PR when present. A sensor pass alone never proves reviewer identity.",
     "6. Run `awm cycle finish --run <id> --phase close` again: it checks what will be delivered.",
     "A technical change after the seal is rejected as `technical-change`. Only when the owner wants it in this",
@@ -596,4 +618,60 @@ test('EJE-07: sensors run at the first admission only, never on resume, dispatch
   const ordered = /plan admit [^\n`]*--verify-sensors/;
   for (const name of consumers) assert.doesNotMatch(read(`skills/${name}/SKILL.md`), ordered, name);
   assert.match('run `awm plan admit p.md --verify-sensors` on resume', ordered, 'the detector reads inline commands');
+});
+
+test('RF-2: one strict static handoff and a proven first admission in both modes', () => {
+  for (const file of ['skills/writing-plans/SKILL.md', reviewerPrompt]) {
+    const text = read(file);
+    const check = candidate => assert.doesNotMatch(candidate, /--verify-sensors/);
+    check(text);
+    assert.throws(() => check(text.replace('awm preflight --require-current', 'awm preflight --require-current --verify-sensors')));
+  }
+  pinClauses('skills/writing-plans/SKILL.md', '## Harness Preflight Gate (pre-handoff) — BLOCKING', [
+    'For `desatendido`, require the first empirical admission before handoff while the user is present.',
+    'For interactive execution require it before first dispatch. A static `ready` proves no sensor result.',
+    'If admission fails or evidence is insufficient, stop before handoff or dispatch and report the cause.',
+  ]);
+  pinClauses(reviewerPrompt, '## What to Check', [
+    'Require static `awm preflight --require-current` in both modes and first empirical admission before unattended handoff. Failures block handoff',
+  ]);
+  pinClauses(admissionPath, '## Normative admission protocol', [
+    'For unattended execution move that first admission to handoff in the bound checkout with the required custody.',
+    'Reuse it at dispatch only for the same plan, execution and HEAD. Never count static preflight or a failed attempt.',
+    'With a journal, `awm watch` independently requires empirical admission before launch, potentially one additional run after handoff.',
+    'Only a valid owned launched generation without a fresh evidence requirement permits the supervisor to skip it.',
+  ]);
+});
+
+test('RF-3.4: external phase precedence and local marks are enforced at each point of action', () => {
+  const file = name => `skills/${name}/SKILL.md`;
+  const router = read(file('development-process'));
+  const rule = 'For `planKind=external`, follow `next` from the bound status-only query before this table, ignoring checkboxes and markers.';
+  const check = text => {
+    const state = section(text, '## Lifecycle State');
+    assert.ok(state.indexOf(rule) >= 0 && state.indexOf(rule) < state.indexOf('| Evidence |'), 'external precedence');
+    assert.ok(state.includes('For local plans never bypass a missing marker.'), 'local marks');
+  };
+  check(router);
+  assert.throws(() => check(router.replace(rule, '')), /external precedence/);
+  assert.throws(() => check(router.replace('For local plans never bypass a missing marker.', '')), /local marks/);
+  pinClauses(file('subagent-driven-development'), '## <TERMINATION_PHASE>', [
+    'For external plans with `next=qa`, run the pending QA below. Only after status confirms sealed QA (`next=docs|retro|close|done`) announce the seal and return to the router without editing the snapshot or repeating QA. For any other state follow the router without claiming approval.',
+  ]);
+  pinClauses(file('post-implementation-qa'), '### Step 7: Mark QA complete', [
+    'For external plans require a successful seal and `next=docs` instead of a marker.',
+  ]);
+  pinClauses(file('post-implementation-docs'), '### Step 7: Escribir el marker', [
+    'Con plan externo, terminá la fase docs por CLI sin escribir marcas en el origen ni en la instantánea.',
+  ]);
+  pinClauses(file('harness-retro'), '### 11. Capture and close the retro', [
+    'For external plans finish retro through the CLI without editing or rebinding the snapshot.',
+  ]);
+  pinClauses(file('finishing-a-development-branch'), '#### Step 4.1: Change Record (Options 1 & 2 only)', [
+    'Only for a regular local plan versioned in HEAD, pass `--plan <plan-path>`',
+    'Omit `--plan` for external plans even inside the repository.',
+  ]);
+  for (const clause of referenceContract['## External plan']) {
+    assert.throws(() => assertCycleReference(read(cycleRef).replace(clause, '')), /External plan/);
+  }
 });

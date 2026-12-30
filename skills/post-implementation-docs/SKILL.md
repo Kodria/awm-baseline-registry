@@ -1,8 +1,8 @@
 ---
 name: post-implementation-docs
-version: "2.4.0"
+version: "2.5.0"
 license: Apache-2.0
-description: Use after post-implementation-qa closes and before harness-retro — updates the user-facing documentation that this cycle's changes made stale, verifying every claim against the real binary rather than against prose. Writes the awm-docs-complete marker.
+description: Use after post-implementation-qa closes and before harness-retro — updates the user-facing documentation that this cycle's changes made stale, verifying every claim against the real binary rather than against prose. Writes the awm-docs-complete marker for local plans.
 ---
 
 # Post-Implementation Docs
@@ -43,7 +43,7 @@ Al arrancar, usa únicamente el plan activo y la identidad confirmados por admis
 
 ### Modo desatendido
 
-WHEN el modo es `desatendido`, no presentes el inventario ni pidas confirmación: actualizá **toda** la documentación que el inventario del Step 2 marque como afectada, con la verificación del Step 3 corriendo igual sobre cada afirmación. Al terminar, escribí el marker y devolvé el control al orquestador.
+WHEN el modo es `desatendido`, no presentes el inventario ni pidas confirmación: actualizá **toda** la documentación que el inventario del Step 2 marque como afectada, con la verificación del Step 3 corriendo igual sobre cada afirmación. Al terminar, seguí el Step 7 según el tipo de plan y devolvé el control al orquestador.
 
 Esta fase es post-plan, así que corre del lado desatendido de la frontera — está diseñada para ser resoluble por un agente solo. IF una afirmación no se puede verificar contra el binario porque el comando no existe o falla, THEN no la escribas: registrá el hueco como hallazgo del ciclo (`awm ledger add`) y seguí. Inventar output de CLI es peor que no documentar.
 
@@ -118,7 +118,9 @@ git commit -m "docs: <qué se puso al día y por qué cambió>"
 
 ### Step 7: Escribir el marker
 
-Agregá al plan activo, junto a los otros markers de ciclo:
+Con plan externo, terminá la fase docs por CLI sin escribir marcas en el origen ni en la instantánea.
+En un ciclo administrado local, el CLI escribe la marca. Solo fuera de un ciclo administrado,
+agregá al plan activo, junto a los otros markers de ciclo:
 
 ```markdown
 <!-- awm-docs-complete: YYYY-MM-DD -->
@@ -137,6 +139,8 @@ Reportá: "Documentación al día. N documentos actualizados, M afirmaciones ver
 | "No está el registry de documentación, salteo la fase" | La fase corre igual. El registry es opcional y su ausencia nunca bloquea |
 
 ## Integration
+
+Con plan externo, las transiciones de esta tabla se acreditan con `next` del ciclo en lugar de marcas.
 
 | Skill | Rol |
 |---|---|

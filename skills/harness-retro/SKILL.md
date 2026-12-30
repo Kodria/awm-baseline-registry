@@ -1,6 +1,6 @@
 ---
 name: harness-retro
-version: "3.3.0"
+version: "3.4.0"
 license: Apache-2.0
 description: Use as the terminal learning phase of development-process — reads the per-branch findings ledger (awm ledger), presents the session's findings and wins interactively, and cures each into a concrete, durable rule (CONSTITUTION.md / AGENTS.md, or a proposed sensor rule) so the agent stops repeating mistakes. Ledger-driven, not dependent on human recall.
 ---
@@ -32,6 +32,8 @@ new dispatch.
 
 ## When to use
 
+All marker instructions below apply only to local plans. External plans follow the bound cycle's `next`, including fast exits.
+
 - Automatically: `development-process` routes here after `post-implementation-docs` completes and `awm-docs-complete` is present but `awm-retro-complete` is absent.
 - Manually: the user invokes it directly ("do a retro on this session", "we keep seeing X, do a retro").
 
@@ -47,7 +49,7 @@ Retro follows QA: it runs no sensor and no test, and reuses QA's last full run. 
 
 ## Quality run
 
-WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal: it replaces how Step 7 writes, and Steps 9 to 11. Present and classify as below.
+WHEN `awm help cycle` exits 0 and the open run negotiated a protocol, follow `../development-process/references/quality-cycle.md`, After the seal: it replaces how Step 7 writes, and Steps 9 to 11 except for terminal capture or evidenced skip and verification of an empty ledger after managed archive. Present and classify as below.
 
 ## Modo de ejecución (lectura del campo)
 
@@ -258,6 +260,9 @@ Append (or create) `docs/harness-retros.md`:
 ```
 
 ### 11. Capture and close the retro
+
+For external plans finish retro through the CLI without editing or rebinding the snapshot.
+In managed cycles preserve capture or skip below, let the CLI archive the ledger and write any local marker, then verify the empty ledger. Manual archive and marker instructions below apply only outside managed cycles.
 
 Use only the explicit admitted active_plan and its CLI identity; never resolve another plan by filename, mtime, marker, or checkbox scans.
 Read minCliVersion only when this project contains awm-registry.json; a CLI project without registry metadata must not invent that file or fail merely because it is absent.

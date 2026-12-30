@@ -1,6 +1,6 @@
 ---
 name: subagent-driven-development
-version: "2.8.5"
+version: "2.9.0"
 license: Apache-2.0
 description: Use when executing implementation plans with independent tasks in the current session
 ---
@@ -30,6 +30,12 @@ applicable clauses, declared dependencies, skills/design artifacts, surfaces, so
 verification evidence. The specification reviewer receives those clauses, implementer report,
 and task evidence. The code-quality reviewer receives task diff/source, tests, sensors, and
 public/robustness constraints, never the full plan or implementer chain-of-thought.
+
+Before every slice dispatch, filter the entire active cycle ledger as controller.
+Reuse the current Ledger Gate read or run `awm ledger list` from the active branch root
+and filter locally. Apply [Preventive actions](references/evidence-capsule-v1.md#preventive-actions)
+without extra investigation or model calls. Send only selected actions to the implementer
+as optional advice. Never pass one reviewer’s verdict to another.
 
 Apply the shared reference exactly, including validated-index selection, bounded native reads,
 visible fallback, provider parity, and ephemeral-record rules. This skill owns only
@@ -454,12 +460,16 @@ here; that section already governs termination for this case (commit, clean
 worktree, request `awm track join <trackId>`, then stop and wait for the plan
 supervisor). Everything below applies to the non-track-mode case only.
 
+For external plans reconcile completion against admitted evidence without editing checkboxes. Consult the shared cycle status first.
+For external plans with `next=qa`, run the pending QA below. Only after status confirms sealed QA (`next=docs|retro|close|done`) announce the seal and return to the router without editing the snapshot or repeating QA. For any other state follow the router without claiming approval.
+The following QA invocation applies only when QA is still due.
+
 Once all tasks are complete and the final code review is approved, you have **one mandatory step before stopping**: invoke `post-implementation-qa`.
 
 > **Why not skip it:** The final code reviewer within this skill checks code quality. `post-implementation-qa` checks Track A fidelity (plan-vs-implementation, ID-driven) and Track B quality (robustness/logic/tests lenses) — a different review class that this skill's code reviewer does not perform. Skipping it means the branch reaches `finishing-a-development-branch` without a plan-vs-implementation audit.
 
 Your sequence — execute steps 1-2 in order, then branch by mode at step 3:
-1. **Invoke `post-implementation-qa`** with the active platform's native skill-loading mechanism. It runs inline in this session: it reads the plan, diffs the branch, dispatches its own review subagent, runs the fix loop if needed, and adds `<!-- awm-qa-complete -->` to the plan. Let it complete fully before continuing.
+1. **Invoke `post-implementation-qa`** with the active platform's native skill-loading mechanism. It runs inline in this session: it reads the plan, diffs the branch, dispatches its own review subagent, runs the fix loop if needed, and records completion (the `<!-- awm-qa-complete -->` marker for local plans only). Let it complete fully before continuing.
 2. After QA completes, report a summary of all implemented tasks and the QA verdict.
 3. Then, depending on the plan's `**Modo de ejecución:**` field (mutually exclusive — apply only the one that matches):
    - **Modo interactivo:** Ask the user: *"Do you want to continue with the branch-closing phase? If you use `development-process`, the orchestrator will evaluate the project state and propose the next step."* Wait for confirmation.

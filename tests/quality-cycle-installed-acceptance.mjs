@@ -5,9 +5,11 @@
 // only what the installed templates request. No model calls are made.
 import { readCliCertification } from '../scripts/cli-certification.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -64,7 +66,7 @@ function installedCli() {
 }
 
 /** An installed registry, a consumer project and one quality run bound to its worktree, in a throwaway home. */
-function fixture(body_) {
+async function fixture(body_) {
   const cli = installedCli();
   const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'awm-qe-')));
   try {
@@ -144,13 +146,14 @@ function fixture(body_) {
       return { role: row[1], lens: row[2] === 'none' ? null : row[2] };
     };
     const rounds = new Map();
+    let activePlan = PLAN;
     const reserveAs = (name, implementerRef, { provider = 'claude-code', session = SESSION } = {}) => {
       const slice = name === 'specification' || name === 'code-quality';
       const { role, lens } = slice ? { role: name, lens: null } : panel(name);
       const round = (rounds.get(name) ?? 0) + 1;
       rounds.set(name, round);
       const values = { RUN_ID: runId, SCOPE: slice ? 'S1' : 'branch', PHASE: slice ? 'build' : 'qa', ROLE: role, LENS: lens,
-        ROUND: String(round), IMPLEMENTER: implementerRef, PLAN_PATH: PLAN };
+        ROUND: String(round), IMPLEMENTER: implementerRef, PLAN_PATH: activePlan };
       const reserved = ok(repo, [...contract('review', values), '--provider', provider, '--session', session]);
       return { ...reserved, role, lens, values, slice };
     };
@@ -222,7 +225,7 @@ function fixture(body_) {
       assert.equal(result.status, 0, result.stderr);
       return reserved.dispatchId;
     };
-    const seal = (plan = PLAN) => JSON.parse(awm(bound, ['cycle', 'seal', '--run', runId, '--plan', plan]).stdout);
+    const seal = (plan = activePlan) => JSON.parse(awm(bound, ['cycle', 'seal', '--run', runId, '--plan', plan]).stdout);
     /** The installed pre-seal step: a passing receipt of exactly this clean commit is not requested again. */
     const preSeal = () => {
       assert.match(installed(QUALITY_REF), /do not request another; otherwise\s+run `awm sensors run` on that commit/);
@@ -232,7 +235,31 @@ function fixture(body_) {
       assert.equal(ok(bound, ['sensors', 'run']).overall, 'pass');
     };
 
-    body_({ sandbox, home, awmHome, claude, registry, repo, bound, counter, env, git, awm, ok, put, runId, launches, requests, installed, accepted, contract,
+    const admissionFile = path.join(registry, 'skills/writing-plans/references/compact-admission-v1.md');
+    /** Runs the typed argv of one transition, taken from the INSTALLED reference, without a shell. */
+    const transition = name => {
+      const block = readFileSync(admissionFile, 'utf8').match(/<!-- AWM:POST-QA-ADMISSION v1 -->\n```json\n([\s\S]*?)\n```/);
+      const vectors = JSON.parse(block[1])[name];
+      assert.ok(vectors?.length > 0, `${name}: no typed argv`);
+      const seen = requests().length;
+      const ran = launches();
+      for (const vector of vectors) {
+        assert.deepEqual(vector.slice(0, 2), ['plan', 'admit'], 'only the authorized verb');
+        const result = ok(bound, vector.map(item => ({ PLAN_PATH: activePlan, TARGET: 'claude-code' })[item] ?? item));
+        assert.equal(result.state, 'admitted', name);
+      }
+      if (requests().slice(seen).some(empirical) || launches() !== ran) throw new Error('unexpected-post-qa-verification');
+    };
+    const write = (phase, file, content) => {
+      const patch = path.join(sandbox, `${phase}.json`);
+      const current = path.join(bound, file);
+      const priorDigest = existsSync(current) ? `sha256:${createHash('sha256').update(readFileSync(current)).digest('hex')}` : null;
+      writeFileSync(patch, JSON.stringify({ path: file, priorDigest, content }));
+      return ok(bound, ['cycle', 'apply', '--run', runId, '--phase', phase, '--file', patch]);
+    };
+    const finish = phase => ok(bound, ['cycle', 'finish', '--run', runId, '--phase', phase]);
+
+    await body_({ cli, admissionFile, transition, write, finish, usePlan: file => { activePlan = file; }, sandbox, home, awmHome, claude, registry, repo, bound, counter, env, git, awm, ok, put, runId, launches, requests, installed, accepted, contract,
       reserveAs, obey, answer, seal, cursorReview, preSeal, review, body, approve, implement });
   } finally {
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
@@ -240,7 +267,7 @@ function fixture(body_) {
 }
 
 test('review, cleanup, seal and the phases after it with the installed templates and the certified npm CLI', { skip: pending, timeout: 600_000 }, () => {
-  fixture(({ sandbox, registry, repo, bound, counter, env, git, awm, ok, put, runId, launches, requests, installed, accepted, reserveAs, obey, answer, seal, cursorReview, preSeal, review, body, approve, implement }) => {
+  return fixture(({ admissionFile, transition, write, finish, sandbox, registry, repo, bound, counter, env, git, awm, ok, put, runId, launches, requests, installed, accepted, reserveAs, obey, answer, seal, cursorReview, preSeal, review, body, approve, implement }) => {
     // The write policy is approved before QA: the only two documents the later phases may write.
     const proposal = path.join(sandbox, 'policy.json');
     writeFileSync(proposal, JSON.stringify({ schema: 'awm-workflow/v1', docs: [GUIDE], retro: [LEARNING], technical: [], flows: [] }));
@@ -416,29 +443,6 @@ test('review, cleanup, seal and the phases after it with the installed templates
     git(bound, 'commit', '-q', '-m', 'docs: qa mark');
     const sealedRequests = requests().length;
     const sealedLaunches = launches();
-    const admissionFile = path.join(registry, 'skills/writing-plans/references/compact-admission-v1.md');
-    /** Runs the typed argv of one transition, taken from the INSTALLED reference, without a shell. */
-    const transition = name => {
-      const block = readFileSync(admissionFile, 'utf8').match(/<!-- AWM:POST-QA-ADMISSION v1 -->\n```json\n([\s\S]*?)\n```/);
-      const vectors = JSON.parse(block[1])[name];
-      assert.ok(vectors?.length > 0, `${name}: no typed argv`);
-      const seen = requests().length;
-      const ran = launches();
-      for (const vector of vectors) {
-        assert.deepEqual(vector.slice(0, 2), ['plan', 'admit'], 'only the authorized verb');
-        const result = ok(bound, vector.map(item => ({ PLAN_PATH: PLAN, TARGET: 'claude-code' })[item] ?? item));
-        assert.equal(result.state, 'admitted', name);
-      }
-      if (requests().slice(seen).some(empirical) || launches() !== ran) throw new Error('unexpected-post-qa-verification');
-    };
-    const write = (phase, file, content) => {
-      const patch = path.join(sandbox, `${phase}.json`);
-      const current = path.join(bound, file);
-      const priorDigest = existsSync(current) ? `sha256:${createHash('sha256').update(readFileSync(current)).digest('hex')}` : null;
-      writeFileSync(patch, JSON.stringify({ path: file, priorDigest, content }));
-      return ok(bound, ['cycle', 'apply', '--run', runId, '--phase', phase, '--file', patch]);
-    };
-    const finish = phase => ok(bound, ['cycle', 'finish', '--run', runId, '--phase', phase]);
     const rejectedDocs = () => {
       const result = awm(bound, ['cycle', 'finish', '--run', runId, '--phase', 'docs']);
       assert.notEqual(result.status, 0, result.stdout);
@@ -477,11 +481,7 @@ test('review, cleanup, seal and the phases after it with the installed templates
     git(bound, 'commit', '-q', '-m', 'chore: run record');
     assert.equal(awm(bound, ['change', 'new', 'feature']).status, 0);
     const record = git(bound, 'status', '--porcelain', '--untracked-files=all', '--', 'docs/changes').split(' ').pop();
-    const narrative = readFileSync(path.join(bound, record), 'utf8')
-      .replace(/^title: .*$/m, 'title: Feature').replace(/^summary_short: .*$/m, 'summary_short: Export the feature.')
-      .replace(/^  - step: .*\n    expected: .*$/m, '  - step: import it\n    expected: one')
-      .replace(/^risks:\n  - .*$/m, 'risks: []').replace(/^rollback: .*$/m, 'rollback: revert')
-      .replace(/<!-- awm:pending -->/g, 'Done.');
+    const narrative = completeRecord(bound, record);
     write('record', record, narrative);
     git(bound, 'add', '--', record);
     git(bound, 'commit', '-q', '-m', 'docs(changes): add change record feature');
@@ -522,7 +522,7 @@ function reviewedCandidate({ bound, git, put, implement, approve }, manifest) {
 
 for (const mode of ['opt-out', 'native-gate']) {
   test(`a declared ${mode} closes limited and not_certified, without a write policy`, { skip: pending, timeout: 600_000 }, () => {
-    fixture(api => {
+    return fixture(api => {
       const { bound, git, awm, ok, runId, installed, seal } = api;
       assert.match(installed('skills/verification-before-completion/SKILL.md'), /### Declared limited close \(`opt-out` \/ `native-gate`\)/);
       reviewedCandidate(api, { schemaVersion: 3, mode, reason: 'the project has no AWM sensors' });
@@ -550,7 +550,7 @@ for (const mode of ['opt-out', 'native-gate']) {
 }
 
 test('mandatory sensors keep blocking: no receipt, a failing sensor and an invalid manifest never seal', { skip: pending, timeout: 600_000 }, () => {
-  fixture(api => {
+  return fixture(api => {
     const { bound, git, awm, put, approve, seal } = api;
     reviewedCandidate(api, { schemaVersion: 3, mode: 'project-sensors', sensors: { unit: {
       source: 'project', enabled: true, fast: true, formatter: 'exit-code',
@@ -641,3 +641,187 @@ test('the real quality plan validates, and pointing its Stitch source back at fi
     rmSync(sandbox, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   }
 });
+
+function completeRecord(bound, record) {
+  return readFileSync(path.join(bound, record), 'utf8')
+    .replace(/^title: .*$/m, 'title: Feature').replace(/^summary_short: .*$/m, 'summary_short: Export the feature.')
+    .replace(/^  - step: .*\n    expected: .*$/m, '  - step: import it\n    expected: one')
+    .replace(/^risks:\n  - .*$/m, 'risks: []').replace(/^rollback: .*$/m, 'rollback: revert')
+    .replace(/<!-- awm:pending -->/g, 'Done.');
+}
+
+function countedProject({ bound, counter, git, put, sandbox }, supervised = false) {
+  const phase = path.join(sandbox, 'phase');
+  const program = `const fs = require('fs'); const phase = fs.readFileSync(${JSON.stringify(phase)}, 'utf8');
+    fs.appendFileSync(${JSON.stringify(counter)}, phase + '\\n');
+    if (phase === 'supervisor') process.exit(1);`;
+  put(bound, 'src/feature.mjs', 'export const feature = 1;\n');
+  put(bound, '.awm/sensors.json', JSON.stringify({ schemaVersion: 3, mode: 'project-sensors', sensors: { unit: {
+    source: 'project', enabled: true, fast: true, formatter: 'exit-code',
+    command: { executable: 'node', resolution: 'path', args: ['test.cjs'] },
+  } } }));
+  put(bound, 'package.json', JSON.stringify({ name: 'fixture', scripts: { test: 'node test.cjs' } }));
+  put(bound, 'test.cjs', program);
+  if (supervised) put(bound, PLAN, planText().replace('interactivo', 'desatendido'));
+  git(bound, 'add', '-f', 'src', '.awm/sensors.json', 'package.json', 'test.cjs', ...(supervised ? [PLAN] : []));
+  git(bound, 'commit', '-q', '-m', 'feat: candidate');
+  return {
+    enter: name => writeFileSync(phase, name),
+    processes: () => existsSync(counter) ? readFileSync(counter, 'utf8').trim().split('\n') : [],
+  };
+}
+
+test('previous CLI still runs without a plan and validates a local plan', { skip: pending, timeout: 90_000 }, () =>
+  fixture(api => {
+    const { bound, env, put } = api;
+    const old = realpathSync(process.env.AWM_R16_OLD_CLI_BIN);
+    const legacy = args => spawnSync(process.execPath, [old, ...args], { cwd: bound, env, encoding: 'utf8', timeout: 30_000 });
+    assert.equal(existsSync(path.join(bound, PLAN)), false);
+    put(bound, '.awm/sensors.json', JSON.stringify({ schemaVersion: 3, mode: 'opt-out', reason: 'no project sensors' }));
+    const check = legacy(['sensors', 'run']);
+    assert.equal(check.status, 1, check.stdout + check.stderr);
+    assert.deepEqual(JSON.parse(check.stdout).mode, 'opt-out');
+    assert.equal(JSON.parse(check.stdout).overall, 'not_certified');
+    put(bound, 'src/feature.mjs', 'export const feature = 1;\n');
+    put(bound, PLAN, planText());
+    const local = legacy(['plan', 'validate', PLAN, '--json']);
+    assert.equal(local.status, 0, local.stdout + local.stderr);
+    assert.equal(JSON.parse(local.stdout).state, 'valid');
+  }));
+
+test('external plan: actual preview, independent sessions, one admission and one QA run, portable record', { skip: pending, timeout: 180_000 }, () =>
+  fixture(api => {
+    const { transition, write, finish, sandbox, bound, env, git, awm, ok, runId, usePlan, implement, approve, requests, seal } = api;
+    const { enter, processes } = countedProject(api);
+    const design = { path: 'docs/plans/private-design.md', text: '## Contract\nExport the feature.\n' };
+    const plan = planText().replace('src/feature.mjs', design.path).replace('export const feature', '## Contract');
+    const input = JSON.stringify({ plan, documents: [design] });
+    const preview = ['cycle', 'import-plan', '--preview'];
+    const old = realpathSync(process.env.AWM_R16_OLD_CLI_BIN);
+    const legacy = args => spawnSync(process.execPath, [old, ...args], { cwd: bound, env, input, encoding: 'utf8', timeout: 15_000 });
+    assert.equal(legacy(['cycle', 'import-plan', '--help']).status, 0);
+    function approved(result) {
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const value = JSON.parse(result.stdout);
+      assert.match(value.bundleDigest, /^[0-9a-f]{64}$/);
+      assert.deepEqual(value.documents, [{ path: design.path, digest: createHash('sha256').update(design.text).digest('hex') }]);
+      return value;
+    }
+    const rejected = legacy(preview);
+    assert.ifError(rejected.error);
+    assert.throws(() => approved(rejected));
+    const approval = approved(awm(bound, preview, input));
+    const { bundleDigest } = approval;
+    const imported = ok(bound, ['cycle', 'import-plan', '--run', runId, '--ref', 'feature', '--digest', bundleDigest], input);
+    const { planPath } = imported;
+    assert.deepEqual(imported, { ...approval, runId, planPath, alias: 'feature' });
+    usePlan(planPath);
+    const resume = next => {
+      const status = ok(bound, ['cycle', 'resume', '--run', runId, '--status-only']);
+      for (const [key, value] of Object.entries({ next, runId, planKind: 'external', planPath, bundleDigest })) assert.equal(status[key], value, key);
+      assert.equal(readFileSync(path.join(bound, planPath), 'utf8'), plan);
+      assert.equal(existsSync(path.join(bound, PLAN)), false);
+      assert.equal(existsSync(path.join(bound, design.path)), false);
+    };
+    const admit = (...flags) => {
+      const result = ok(bound, ['plan', 'admit', planPath, '--provider', 'claude-code', '--cwd', '.', '--require-current', ...flags, '--json']);
+      assert.equal(result.state, 'admitted');
+    };
+    resume('execution');
+    enter('admission');
+    admit('--verify-sensors');
+    enter('dispatch');
+    admit();
+    implement();
+    approve('specification');
+    approve('code-quality');
+    resume('qa');
+    admit();
+    assert.deepEqual(processes(), ['admission']);
+    enter('qa');
+    assert.equal(ok(bound, ['sensors', 'run']).overall, 'pass');
+    const seen = requests().length;
+    enter('review');
+    approve('fidelity');
+    approve('robustness');
+    const sealed = seal();
+    assert.equal(sealed.status, 'sealed', JSON.stringify(sealed));
+    for (const phase of ['docs', 'retro', 'close']) {
+      enter(phase);
+      resume(phase);
+      transition(phase);
+      finish(phase);
+    }
+    resume('done'); // Closed before the audit and record commits. Delivery still has to finish.
+    const audit = `docs/awm/audit/${runId}.jsonl`;
+    git(bound, 'add', '-f', audit);
+    git(bound, 'commit', '-q', '-m', 'chore: run record');
+    const issue = 'https://example.com/issues/1';
+    const created = awm(bound, ['change', 'new', 'feature', '--base', 'main', '--issue', issue]);
+    assert.equal(created.status, 0, created.stdout + created.stderr);
+    const record = git(bound, 'status', '--porcelain', '--untracked-files=all', '--', 'docs/changes').split(' ').pop();
+    const content = completeRecord(bound, record);
+    assert.ok(content.includes(issue));
+    assert.ok(!content.includes(planPath) && !content.includes(design.path));
+    write('record', record, content);
+    git(bound, 'add', record);
+    git(bound, 'commit', '-q', '-m', 'docs(changes): add change record feature');
+    ok(bound, ['change', 'validate', '--strict', '--json']);
+    finish('close');
+    resume('done');
+    assert.deepEqual(git(bound, 'diff', '--name-only', sealed.commit, 'HEAD').split('\n').sort(), [audit, record].sort());
+    const clone = path.join(sandbox, 'clone');
+    git(bound, 'clone', '-q', '--no-local', bound, clone);
+    git(clone, 'branch', 'main', 'origin/main');
+    assert.equal(ok(clone, ['change', 'validate', '--base', 'main', '--json']).state, 'valid');
+    const strict = awm(clone, ['change', 'validate', '--base', 'main', '--strict', '--json']);
+    assert.equal(strict.status, 2, strict.stdout);
+    assert.deepEqual(JSON.parse(strict.stdout).records.flatMap(item => item.diagnostics.map(d => d.code)), ['receipt-missing']);
+    const receipt = `.awm/sensors/runs/${sealed.commit}.json`;
+    assert.equal(existsSync(path.join(clone, receipt)), false);
+    api.put(clone, receipt, readFileSync(path.join(bound, receipt)));
+    assert.equal(ok(clone, ['change', 'validate', '--base', 'main', '--strict', '--json']).state, 'valid');
+    assert.deepEqual(requests().slice(seen).filter(empirical), []);
+    assert.deepEqual(processes(), ['admission', 'qa']);
+  }));
+
+test('journal supervision: count the additional pre-launch admission separately', { skip: pending, timeout: 120_000 }, () =>
+  fixture(async api => {
+    const { bound, cli, env, awm, ok, sandbox, put } = api;
+    const { enter, processes } = countedProject(api, true);
+    // CLI test switch, scoped to this throwaway home. Operators keep the default suspension.
+    env.AWM_ALLOW_DURABLE_CUSTODY = '1';
+    enter('bootstrap');
+    const init = awm(bound, ['watch', '--init', '--plan', PLAN]);
+    assert.equal(init.status, 0, init.stdout + init.stderr);
+    const flags = ['--provider', 'claude-code', '--controller-autonomy', 'approval-free'];
+    enter('handoff');
+    const admitted = ok(bound, ['plan', 'admit', PLAN, '--cwd', '.', ...flags, '--require-current', '--verify-sensors', '--json']);
+    assert.equal(admitted.state, 'admitted');
+    assert.equal(admitted.journal, 'current');
+    assert.deepEqual(processes(), ['handoff']);
+    // Deliberately fail only the supervisor check, before any provider could launch.
+    enter('supervisor');
+    const stub = path.join(sandbox, 'stub');
+    put(stub, 'claude', '#!/bin/sh\nexit 1\n');
+    chmodSync(path.join(stub, 'claude'), 0o755);
+    put(stub, 'claude.cmd', '@exit /b 1\r\n');
+    const watch = spawn(process.execPath, [cli, 'watch', ...flags], {
+      cwd: bound, env: { ...env, PATH: stub + path.delimiter + env.PATH }, timeout: 60_000,
+    });
+    const stopped = once(watch, 'close');
+    let log = '';
+    watch.stderr.on('data', chunk => { log += chunk; });
+    try {
+      const until = Date.now() + 40_000;
+      while (watch.exitCode === null && processes().length < 2 && Date.now() < until) await delay(100);
+      assert.deepEqual(processes(), ['handoff', 'supervisor'], log);
+    } finally {
+      watch.kill();
+      await stopped;
+    }
+    const status = ok(bound, ['watch', 'journal-status']);
+    assert.equal(status.cycleState, 'BLOCKED');
+    assert.equal(status.latestGeneration, undefined);
+    assert.deepEqual(processes(), ['handoff', 'supervisor']);
+  }));
