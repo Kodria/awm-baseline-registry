@@ -6,7 +6,7 @@
 
 - RF-2.1 El flujo habitual conserva preflight estricto sin sensores en modos interactivo y desatendido. Eliminar las dos instrucciones de ejecución empírica en `writing-plans` y su exigencia en la revisión del plan. Las herramientas, la configuración, el estado del registry y la actualidad siguen siendo obligatorios. Un preflight estático satisfactorio por sí solo no acredita sensores.
 - RF-2.2 En el recorrido normal con sensores aplicables, la primera admisión obtiene la evidencia inicial. Para un trabajo desatendido se hace antes de dejar al usuario, con el checkout y la custodia correctos. Si falla, el agente informa la causa y detiene la entrega. Si ya fue admitido con esa evidencia, evitar la segunda corrida al despachar. Conservar la corrida final de QA y cero pruebas o sensores después de QA. Mantener las limitaciones R8, opt-out y native-gate.
-- RF-3.4 Si el agente recibió un plan externo, usar la versión aprobada y el identificador devuelto por el CLI en todas las fases. Sin soporte o sin contenido verificable, detener ese recorrido antes de implementar. Un plan local conserva su comportamiento.
+- RF-3.4 Usar en todas las fases el paquete aprobado, incluidas sus fuentes documentales. Un ciclo externo sellado avanza sin marcas Git y sin volver a QA. Su Change Record omite el plan privado y es legible en un clon limpio. Detener la ruta externa sin soporte o con estado inconsistente. Conservar las marcas y enlaces versionados locales y el flujo sin plan.
 
 ### Presupuesto de trabajo por transición
 
@@ -14,7 +14,8 @@
 | --- | --- | --- |
 | Antes del diseño y al preparar la entrega | Mantener controles de versión y entorno. En la entrega usar `awm preflight --require-current` y aprovechar ese resultado para el contexto y la preparación estática. | 0 |
 | Primera admisión | `awm plan admit PLAN_PATH --provider TARGET --cwd . --require-current --verify-sensors --json`. Aplicar las condiciones de custodia del modo elegido. | 1 |
-| Inicio, reanudación y rondas | Mantener admisión sin la bandera una vez demostrada la primera. Cada slice usa pruebas declaradas y afectadas y su selección acotada de sensores. | 0 adicionales por pasar de fase |
+| Excepción de `awm watch` con journal | `commands/watch/supervisor.ts` pide comprobación empírica en la primera admisión del supervisor. Si la entrega ya la hizo, puede haber dos corridas iniciales. Conservar la custodia. Solo una generación propia ya lanzada y válida permite omitir el proceso cuando no se requiere evidencia fresca. | Hasta 1 adicional en ese arranque |
+| Inicio, reanudación y rondas ordinarias | Mantener admisión sin la bandera una vez demostrada la primera. Cada slice usa pruebas declaradas y afectadas y su selección acotada de sensores. | 0 adicionales por pasar de fase |
 | QA final | Una corrida completa para el candidato final. La suite incluida en esa corrida se cuenta una vez. | 1 |
 | Documentación, retro y cierre | Administrar las fases existentes sin volver a pedir pruebas ni sensores. | 0 |
 
@@ -22,7 +23,24 @@ Usar la regla de `compact-admission-v1.md`. Una admisión empírica en el handof
 
 ### Plan externo en un CLI compatible
 
-El contrato propuesto en el diseño del CLI es `awm cycle import-plan --run RUN_ID --ref ALIAS --digest SHA256` con Markdown aprobado por entrada estándar. Es una interfaz futura. Comprobar soporte solo si el plan es externo. Tras vincular el checkout usar la ruta relativa devuelta por el CLI como `PLAN_PATH`. El controlador obtiene la versión por el canal disponible y compara la huella aprobada. Si la versión cambia, preparar una nueva admisión y sus revisiones. Nunca convertir un plan externo fallido en trabajo sin plan. No escribir sobre el documento remoto, marcar a mano la instantánea ni forzar un commit vacío de marcadores. El sello, la retro y el cierre siguen siendo locales. Si las fuentes de dos proyectos difieren, cada raíz recibe el manifiesto aprobado que le corresponde.
+**Entrada y soporte.** Usar el contrato futuro de C2. El agente obtiene el JSON UTF-8 con `plan` y `documents` (lista de `{path,text}` de fuentes declaradas) por el canal disponible. Una fuente documental que reside junto al plan viaja en el paquete aunque ninguna raíz de código la tenga. El resto de referencias y los comandos se resuelven en cada proyecto.
+
+Ejecutar `awm cycle import-plan --preview < paquete.json` al preparar la aprobación. Comprobar éxito y la respuesta estructurada con digest del conjunto y huellas documentales. La ayuda puede devolver cero en versiones antiguas. Ante comando desconocido, error o respuesta incompleta, parar el recorrido externo antes de despachar. No confiar en `--help` ni sustituir el encargo por uno sin plan. Tras `bind`, importar con `awm cycle import-plan --run RUN_ID --ref ALIAS --digest SHA256 < paquete.json` usando el digest aprobado. Pasar el `planPath` devuelto como `PLAN_PATH`. Conservar ese runId y digest en el traspaso. Las fuentes modificadas requieren nueva aprobación y admisión según C2.
+
+**Enrutamiento y recuperación.** Para reanudar tras una compactación, recuperar el runId del traspaso o del vínculo explícito del ciclo. En el checkout vinculado consultar `awm cycle resume --run RUN_ID --status-only`. Esta lectura no sustituye la reanudación ordinaria de custodia cuando proceda. Contrastar runId, planKind, planPath y bundleDigest. Si falta el identificador o hay ambigüedad, pedir la referencia correcta. Los hooks que buscan en `docs/plans` no determinan el plan externo. No modificarlos.
+
+Para `planKind=external`, aplicar `next` antes de clasificar casillas o marcas del documento. La consulta indica la fase a reconciliar. Mantener admisión y requisitos propios de cada transición.
+
+| next | Acción del orquestador |
+| --- | --- |
+| execution / qa | Reconciliar las obligaciones pendientes o pasar a QA, respectivamente. No redesplegar un slice por una casilla inmutable. |
+| docs | El sello ya acredita QA. Pasar a documentación y concluir con `cycle finish --run RUN_ID --phase docs`. |
+| retro | Realizar la retro, respetar las condiciones de captura con journal o la omisión motivada y usar `cycle finish --run RUN_ID --phase retro`. |
+| close / done | Terminar con `cycle finish --run RUN_ID --phase close` o reconocer el cierre existente, respectivamente. |
+
+La instantánea externa nunca recibe marcas ni cambios de casillas. Si se interrumpe la sesión, volver a consultar antes de reanudar. Una respuesta inválida detiene la transición sin volver automáticamente a QA. No derivar la fase de la proyección histórica de `evidence capture`. Las marcas del plan local y las rutas sin plan mantienen su contrato.
+
+**Registro de entrega.** Solo pasar `--plan` a `change new` cuando el plan sea local, regular y versionado en el commit de la rama. Para una instantánea privada omitir el argumento, conservar el issue aplicable y usar la referencia de `plan.bound` para la trazabilidad. Un refresh tampoco debe introducir el enlace privado. Validación estricta en origen con recibo. En un clon limpio, validar la portabilidad sin recibo y distinguir el rechazo estricto esperado por `receipt-missing` de un enlace inexistente. No correr sensores para reconstruir el recibo.
 
 ## Contexto útil entre slices
 
@@ -40,4 +58,4 @@ El contrato propuesto en el diseño del CLI es `awm cycle import-plan --run RUN_
 
 ## Límites y coste de entrega
 
-Sin watchers, reglas de espera del CI, reintentos remotos, cambios de pipelines, selección automática de modelos, otro registro, caché ni metas artificiales por slice. Los puntos 4, 5 y 7 quedaron fuera. Conservar las dos revisiones por slice y la QA global. Agrupar la actualización de versiones de las skills y del bundle dev en la misma entrega. Dentro de la única entrega, verificar primero el CLI candidato contra el registry actual. Tras publicar ese CLI, fijar la pareja probada en el cambio del registry antes de su QA final y publicar el registry solo cuando pase. Si falla la segunda parte, mantener el registry publicado anterior y retener el nuevo. Este orden evita publicar instrucciones que exijan una interfaz todavía inexistente. La entrega coordinada mantiene las dos automatizaciones de publicación existentes.
+Sin watchers, reglas de espera del CI, reintentos remotos, cambios de pipelines, selección automática de modelos, otro registro, caché ni metas artificiales por slice. Los puntos 4, 5 y 7 quedaron fuera. Conservar las dos revisiones por slice y la QA global. Agrupar la actualización de versiones de las skills y del bundle dev en la misma entrega. Mantener los títulos de borrador documental. Al implementar, integrar con título convencional `feat:` en ambos repositorios. Dentro de la única entrega, verificar primero el CLI candidato contra el registry actual. Tras publicar ese CLI, fijar la pareja probada en el cambio del registry antes de su QA final y publicar el registry solo cuando pase. Si falla la segunda parte, mantener el registry publicado anterior y retener el nuevo. Este orden evita publicar instrucciones que exijan una interfaz todavía inexistente. La entrega coordinada mantiene las dos automatizaciones de publicación existentes.
