@@ -26,7 +26,7 @@ Dispatch a general-purpose subagent:
     | Requirement tags | When the spec has a `## Requirements` section, each task carries a `_Requirements: R…_` tag naming the IDs it satisfies, and tests name the ID they verify |
     | Traceability | The Self-Review matrix covers every spec requirement ID — forward gaps (a requirement ID with no task/test) are flagged |
     | Orphans | No task or test lacks a requirement ID (backward gap = scope creep / orphan code) |
-    | Unattended empirical gate | If the plan offers `desatendido` execution, it requires `awm preflight --verify-sensors` immediately before handoff and says that a non-zero/non-pass result blocks or stops that handoff while the human is present |
+    | Unattended admission | Require static `awm preflight --require-current` in both modes and first empirical admission before unattended handoff. Failures block handoff |
     | Compact fields | Reject missing compact fields: exact manifest/schema, five slice sections, serial dependency data, and one owner for every requirement |
     | Compact sources | Reject unowned requirements and unsafe delegation; sources must be authoritative stable IDs and insufficient facts must be inlined, never sent to “inspect the repo” |
     | Compact gates | Reject omitted CLI validation/currentness: `awm plan validate` must precede handoff and `awm preflight --require-current` must block stale or missing-strict support |

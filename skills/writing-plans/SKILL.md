@@ -1,6 +1,6 @@
 ---
 name: writing-plans
-version: "2.8.0"
+version: "2.9.0"
 license: Apache-2.0
 description: Use when you have a spec or requirements for a multi-step task, before touching code
 ---
@@ -220,40 +220,23 @@ Only `valid` may proceed to admission. `migration-required`, `invalid` and
 After a plan amendment revalidate and retain the new CLI-derived identity; old-digest
 evidence cannot complete current obligations.
 
-Immediately before execution handoff run:
+## Harness Preflight Gate (pre-handoff) — BLOCKING
+
+Immediately before handoff run one static check for both modes:
 
 ```bash
 awm preflight --require-current
 ```
 
-This is blocking for compact and unattended handoff. A stale verdict, non-zero exit, or
-missing strict flag blocks handoff; unlike the older unknown-command compatibility
-exception, do not continue without strict currentness. For unattended projects with
-enabled applicable sensors, combine strict currentness with `--verify-sensors`. When all
-configured sensors are deliberate opt-outs, use strict currentness locally and retain
-the versioned `validate.yml` sensor-certification matrix plus R8 as applicable evidence.
-
-## Harness Preflight Gate (pre-handoff) — BLOCKING
-
-Everything past the execution handoff consumes `awm sensors run`: the implementer, both
-reviewers, `post-implementation-qa`. **None of them verify the sensors can actually run.**
-If the harness is not configured, or declares tools that are not installed, those phases
-report on checks that never happened — and on an unattended run nobody finds out until a
-bad change is already merged.
-
-```bash
-awm preflight
-```
+A stale verdict, non-zero exit, or missing strict flag blocks handoff. Check the tools,
+configuration, registry and currentness. For deliberate opt-outs retain the versioned
+`validate.yml` sensor-certification matrix plus R8 as applicable evidence.
 
 - **Exit 0 (`ready`)** — proceed to the Context Budget Gate.
 - **Non-zero (`degraded` / `not_configured`)** — **stop. Do not offer the execution
   choice.** Show the report, walk the user through the remedy it prints (usually
   `awm sensors init`, installing a missing tool, or deliberately disabling a sensor), and
   re-run until it is green.
-
-This is the one gate here that genuinely blocks, and the reason is the boundary itself: it
-is the last point where a person can fix the harness. A misconfigured harness discovered
-at 3 AM is not a slower run, it is a run whose entire quality apparatus was decorative.
 
 **Do not route around it.** If the user asks to skip, the honest options are to fix the
 config, or to opt out deliberately (`awm sensors init`, then set the sensors to
@@ -262,25 +245,13 @@ silence. Never proceed by treating "not configured" as "no findings".
 
 *(Missing preflight or strict support blocks handoff: install the compatible released CLI; never bypass or improvise a substitute.)*
 
-### Unattended empirical handoff — BLOCKING
+### First admission — BLOCKING
 
-Keep the static preflight above for every plan: it validates configuration without spending
-the project execution budget. When the plan's **Modo de ejecución:** is `desatendido`, run
-this additional empirical gate immediately before offering its execution handoff, while the
-user is still present:
-
-```bash
-awm preflight --verify-sensors
-```
-
-- **`overall: pass`** — the unattended handoff may be offered.
-- **Any non-zero result or any non-pass verdict** — **stop. Do not offer the execution
-  choice.** Present the sensor, effective timeout, elapsed duration, and actionable reason;
-  resolve it with the user and re-run the empirical preflight. A static `ready` result is not
-  evidence that the project commands can complete.
-
-This gate is read-only. It must not be deferred to the implementer: unattended work cannot
-recover a silently failing harness when no person is watching.
+Follow `references/compact-admission-v1.md` in the execution checkout with the required custody.
+For `desatendido`, require the first empirical admission before handoff while the user is present.
+For interactive execution require it before first dispatch. A static `ready` proves no sensor result.
+If admission fails or evidence is insufficient, stop before handoff or dispatch and report the cause.
+Resolve it before retrying admission. Never substitute a second preflight.
 
 ### Context Kernel decision (after preflight, before context budget)
 

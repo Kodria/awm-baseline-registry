@@ -1,6 +1,6 @@
 ---
 name: post-implementation-qa
-version: "2.6.3"
+version: "2.7.0"
 license: Apache-2.0
 description: Use after implementation is complete and before finishing the branch — runs two-track QA (Track A fidelity vs. the plan, Track B plan-agnostic quality lenses), drives a fix loop until clean. Also works standalone when a bug is found independently.
 ---
@@ -312,13 +312,16 @@ Proceed only when ALL:
 
 ### Step 7: Mark QA complete
 
-Add at the beginning of the plan (first line after the `#` header):
+For external plans require a successful seal and `next=docs` instead of a marker.
+Never change the external snapshot or source.
+
+For local plans outside a quality run, add at the beginning of the plan (first line after the `#` header):
 ```markdown
 <!-- awm-qa-complete: YYYY-MM-DD -->
 ```
 
 **Quality run only** (`awm help cycle` exits 0 and `open` returned a protocol, see
-`../development-process/references/quality-cycle.md`): the seal writes the marker, so do not add it by
+`../development-process/references/quality-cycle.md`): the seal writes the local marker, so do not add it by
 hand. Follow its "Review, cleanup and seal".
 
 Report: "QA complete. N findings found and closed. Ready for `post-implementation-docs`."
@@ -352,7 +355,7 @@ NO "QA COMPLETE" CLAIM WITHOUT:
 - Skipping the Robustness/Security lens because the design "declared it out of scope" → the floor is never out of scope
 - A lens declaring clean while `awm sensors run` is red → the sensor wins
 - Skipping confirmation before the fix loop (modo interactivo — en desatendido la confirmación se omite por diseño)
-- Forgetting the `<!-- awm-qa-complete -->` marker
+- Forgetting the local `<!-- awm-qa-complete -->` marker
 - Writing `awm-qa-complete` while `awm ledger list --deferred-open` still lists entries → fail closed (RF-E.3)
 - Dispatching a review with an inline prompt instead of the template → the `awm ledger add` instruction and the anti-bias header are lost
 - Presenting a finding without verifying its received ledger entry, or explicitly recording that its fields are incomplete (Step 4 gate)

@@ -24,17 +24,10 @@ const TIMEOUT_REMEDIATION_SKILLS = [
 
 const REGISTRY_CLOSURE_POLICY = 'skills/setup-sensors/references/registry-closure-policy-r8.md';
 
-function assertEmpiricalUnattendedHandoff(text) {
-  const staticPreflight = text.indexOf('awm preflight');
-  const empiricalPreflight = text.indexOf('awm preflight --verify-sensors');
-  const unattended = text.lastIndexOf('`desatendido`', empiricalPreflight);
-  assert.ok(staticPreflight >= 0, 'interactive planning must retain static `awm preflight`');
-  assert.ok(empiricalPreflight > staticPreflight, 'empirical preflight must add to, not replace, static preflight');
-  assert.ok(unattended >= 0 && empiricalPreflight > unattended,
-    'empirical preflight must be required specifically before an unattended handoff');
-  const handoff = text.slice(empiricalPreflight, empiricalPreflight + 900);
-  assert.match(handoff, /non-zero[\s\S]{0,400}(?:stop|block)[\s\S]{0,400}Do not offer the execution\s+choice/i,
-    'an empirical preflight non-pass must stop before offering unattended execution');
+function assertStaticHandoff(text) {
+  assert.deepEqual(text.match(/^awm preflight.*$/gm), ['awm preflight --require-current']);
+  assert.doesNotMatch(text, /--verify-sensors/);
+  assert.match(text, /For `desatendido`, require the first empirical admission before handoff while the user is present\./);
 }
 
 function assertStopsNonPassBeforeProgression(text, filename) {
@@ -110,8 +103,10 @@ function assertStrictCurrentness(text, filename, { advisory = false } = {}) {
   }
 }
 
-test('writing-plans requires empirical preflight before unattended handoff (R7.3)', () => {
-  assertEmpiricalUnattendedHandoff(read('skills/writing-plans/SKILL.md'));
+test('writing-plans uses one static strict preflight and requires unattended admission', () => {
+  const text = read('skills/writing-plans/SKILL.md');
+  assertStaticHandoff(text);
+  assert.throws(() => assertStaticHandoff(text.replace('awm preflight --require-current', 'awm preflight --require-current --verify-sensors')));
 });
 
 for (const file of EXECUTION_SKILLS) {
@@ -136,9 +131,10 @@ test('R8 keeps the complete registry-closure policy in its single versioned owne
   assertRegistryClosurePolicy(read(REGISTRY_CLOSURE_POLICY));
 });
 
-test('plan reviewer rejects an unattended plan without empirical preflight (R7.3)', () => {
+test('plan reviewer requires unattended admission and static currentness', () => {
   const text = read('skills/writing-plans/plan-document-reviewer-prompt.md');
-  assert.match(text, /unattended[\s\S]{0,400}awm preflight --verify-sensors[\s\S]{0,400}(?:non-pass|non-zero)[\s\S]{0,400}(?:block|stop)/i);
+  assert.ok(text.includes("| Unattended admission | Require static `awm preflight --require-current` in both modes and first empirical admission before unattended handoff. Failures block handoff |"));
+  assert.doesNotMatch(text, /--verify-sensors/);
 });
 
 test('development entry makes strict currentness advisory and bounded (R4-CUR-6)', () => {

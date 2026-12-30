@@ -1,6 +1,6 @@
 ---
 name: development-process
-version: "2.5.2"
+version: "2.6.0"
 license: Apache-2.0
 description: Use when starting, resuming, or routing a development task
 ---
@@ -47,6 +47,10 @@ Changes to skill behavior are executable process changes and retain normal quali
 ## Lifecycle State
 
 Never create an ad-hoc plan while classifying.
+For `planKind=external`, follow `next` from the bound status-only query before this table, ignoring checkboxes and markers.
+Use the shared External plan procedure even after compaction. Stop on missing support or inconsistent identity.
+Route by Step (`close` means finishing, `done` means already closed), preserving admission and review gates.
+The evidence column below applies to local work.
 
 | Evidence | State | Route | Step | After |
 |---|---|---|---|---|
@@ -60,7 +64,7 @@ Never create an ad-hoc plan while classifying.
 | `awm-docs-complete`, no `awm-retro-complete` | Retro pending | Invoke `harness-retro` | `retro` | `docs` |
 | `awm-retro-complete` | Finishing | `finishing-a-development-branch` | `finishing` | `retro` |
 
-QA → docs → retro → finish is mandatory. Never bypass a missing marker.
+QA → docs → retro → finish is mandatory. For local plans never bypass a missing marker.
 Lifecycle transitions: "post-implementation-qa" -> "post-implementation-docs" -> "harness-retro".
 
 ## Flow Index
