@@ -1,6 +1,6 @@
 ---
 name: executing-plans
-version: "2.4.2"
+version: "2.5.0"
 license: Apache-2.0
 description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
 ---
@@ -59,6 +59,10 @@ risk receives full relevant context with every role/gate. Local review never rep
 
 ### Step 2: Execute admitted serial slice
 **Default: One dependency-ready slice, never a historical batch**
+
+Before each inline slice, apply [Preventive actions](../subagent-driven-development/references/evidence-capsule-v1.md#preventive-actions)
+to the entire active cycle ledger. Reuse the current ledger read or filter `awm ledger list`
+locally at the active branch root. Follow [Efficient implementation](../subagent-driven-development/implementer-prompt.md#efficient-implementation).
 
 For each task:
 1. Mark as in_progress

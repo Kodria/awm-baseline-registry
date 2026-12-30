@@ -24,6 +24,13 @@ Raise a real concern about requirements, acceptance criteria, dependencies, assu
 strategy before implementation. Do not guess; use the shared exact `NEEDS_CONTEXT` response
 when authoritative evidence is insufficient.
 
+## Efficient implementation
+
+Use [Preventive actions](references/evidence-capsule-v1.md#preventive-actions) only within
+the admitted scope. Quality takes priority over time and tokens. Never skip a required
+check to save either. Avoid repeated investigation or execution when current evidence
+suffices under the review cycle. Measure performance only when the task requires it.
+
 ## Your Job
 
 1. Implement exactly the supplied task.

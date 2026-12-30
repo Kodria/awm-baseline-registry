@@ -1,6 +1,6 @@
 {
   "name": "dev",
-  "version": "4.17.1",
+  "version": "4.18.0",
   "description": "Agentic software development core: SDD spine, quality gates, sensors, and advisory.",
   "scope": "baseline",
   "dependsOn": [],

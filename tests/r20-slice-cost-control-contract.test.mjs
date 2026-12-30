@@ -168,3 +168,63 @@ test('causal red (EJE-03): an install or launch failure is not behavioural RED',
   check(scoped);
   for (const clause of clauses) assert.throws(() => check(scoped.replace(clause, '')), assert.AssertionError, clause);
 });
+
+const sdd = 'skills/subagent-driven-development';
+const capsule = 'references/evidence-capsule-v1.md#preventive-actions';
+
+// Check published instructions first. Then self-test each detector by moving
+// the correct clause outside its section and leaving the regression in place.
+function checkInstructions(file, heading, rules) {
+  const document = read(file);
+  const section = sectionAfterHeading(document, heading);
+  for (const [clause, regression = ''] of rules) {
+    const check = text => assert.ok(sectionAfterHeading(text, heading)
+      .replace(/\s+/g, ' ').includes(clause), clause);
+    check(document);
+    const body = section.slice(heading.length).replace(/\s+/g, ' ');
+    const mutated = document.replace(section, heading + '\n' + body.replace(clause, regression));
+    assert.throws(() => check(mutated + '\n## Unrelated\n' + clause),
+      { name: 'AssertionError', message: clause });
+  }
+}
+
+test('#267 RF-6.1: controller filters before dispatch without sharing verdicts', () => {
+  checkInstructions(`${sdd}/SKILL.md`, '## Evidence Capsule v1 Dispatch Contract', [
+    ['Before every slice dispatch, filter the entire active cycle ledger', 'Filter only the last slice'],
+    [`Apply [Preventive actions](${capsule})`],
+    ['Send only selected actions to the implementer', 'Send the entire ledger to the implementer'],
+    ['Never pass one reviewer’s verdict to another'],
+  ]);
+});
+
+test('#267 RF-6.1: S1 prevents truncation in S3 while S2 receives nothing', () => {
+  checkInstructions(`${sdd}/references/evidence-capsule-v1.md`, '## Preventive actions', [
+    ['Include resolved findings that can prevent regressions'],
+    ['Without `runId`, require clear evidence of the current run'],
+    ['Match `ref`, signature and description against the next slice’s requirements, files, interfaces and explicit dependencies'],
+    ['Group repeated signatures'],
+    ['Send at most three optional actions', 'Send all actions'],
+    ['one line per finding: `<ID> | <action of at most 160 characters>`'],
+    ['If none qualify, omit the advice'],
+    ['Append advice only to dynamic `evidence` in the single implementer capsule'],
+    ['Keep immutable CLI capsules intact'],
+    ['Keep unresolved blockers on the mandatory review path'],
+    ['If critical context cannot fit, stay blocked and retrieve the required evidence'],
+    ['S1 fixes a truncated tag query. S2 edits retro text and receives nothing. S3 reuses the query and receives S1’s warning'],
+  ]);
+  checkInstructions('skills/executing-plans/SKILL.md', '### Step 2: Execute admitted serial slice', [
+    [`Before each inline slice, apply [Preventive actions](../subagent-driven-development/${capsule})`],
+  ]);
+});
+
+test('#267 RF-6.2: efficient work preserves quality and scope-specific measurement', () => {
+  checkInstructions(`${sdd}/implementer-prompt.md`, '## Efficient implementation', [
+    [`[Preventive actions](${capsule})`],
+    ['Quality takes priority over time and tokens. Never skip a required check to save either.'],
+    ['Avoid repeated investigation or execution when current evidence suffices'],
+    ['Measure performance only when the task requires it', 'Benchmark every slice'],
+  ]);
+  checkInstructions(`${sdd}/references/review-cycle-v1.md`, '## Candidate and obligations', [
+    ['Preserve both independent slice reviews and global QA regardless of cost'],
+  ]);
+});

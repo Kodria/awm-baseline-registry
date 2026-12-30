@@ -31,6 +31,12 @@ verification evidence. The specification reviewer receives those clauses, implem
 and task evidence. The code-quality reviewer receives task diff/source, tests, sensors, and
 public/robustness constraints, never the full plan or implementer chain-of-thought.
 
+Before every slice dispatch, filter the entire active cycle ledger as controller.
+Reuse the current Ledger Gate read or run `awm ledger list` from the active branch root
+and filter locally. Apply [Preventive actions](references/evidence-capsule-v1.md#preventive-actions)
+without extra investigation or model calls. Send only selected actions to the implementer
+as optional advice. Never pass one reviewer’s verdict to another.
+
 Apply the shared reference exactly, including validated-index selection, bounded native reads,
 visible fallback, provider parity, and ephemeral-record rules. This skill owns only
 orchestration; it MUST NOT restate, fork, or weaken those normative retrieval rules. Record
