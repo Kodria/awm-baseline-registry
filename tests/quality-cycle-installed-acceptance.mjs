@@ -752,6 +752,7 @@ test('external plan: actual preview, independent sessions, one admission and one
       transition(phase);
       finish(phase);
     }
+    resume('done'); // Closed before the audit and record commits. Delivery still has to finish.
     const audit = `docs/awm/audit/${runId}.jsonl`;
     git(bound, 'add', '-f', audit);
     git(bound, 'commit', '-q', '-m', 'chore: run record');

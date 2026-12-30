@@ -64,6 +64,7 @@ Match `runId`, `planKind=external`, `planPath` and `bundleDigest` against the ap
 This read does not replace normal custody resume or phase admission. Neither hook scans nor evidence capture determine progress.
 Follow `next`: reconcile pending obligations for `execution`, enter QA for `qa`, or resume the indicated step below for
 `docs`, `retro` or `close` without replaying QA. For `done`, recognize the existing close. Unknown or lost state blocks.
+A closed run can still have pending delivery work. Resume steps 4–6 below from the first unfinished action, checking the audit commit and applicable record before the final delivery check. Do not repeat QA.
 
 ## Record route facts
 
